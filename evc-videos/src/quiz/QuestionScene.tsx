@@ -169,7 +169,7 @@ export const QuestionScene: React.FC<{ index: number }> = ({ index }) => {
           durationInFrames={10}
           layout="none"
         >
-          <Audio src={staticFile("tick.wav")} />
+          <Audio src={staticFile("tick.wav")} volume={0.3} />
         </Sequence>
       ))}
       <Sequence from={REVEAL_AT} durationInFrames={30} layout="none">
