@@ -1,5 +1,5 @@
-import {Composition} from 'remotion';
-import {QUIZ_DURATION, QuizVideo} from './quiz/QuizVideo';
+import { Composition } from "remotion";
+import { QUIZ_DURATION, QuizVideo } from "./quiz/QuizVideo";
 
 export const RemotionRoot: React.FC = () => (
   <Composition
@@ -9,5 +9,6 @@ export const RemotionRoot: React.FC = () => (
     fps={30}
     width={1080}
     height={1920}
+    defaultProps={{ music: "music-lofi.wav" }}
   />
 );

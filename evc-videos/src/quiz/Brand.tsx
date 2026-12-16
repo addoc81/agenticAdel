@@ -1,6 +1,6 @@
-import {theme} from './theme';
+import { theme } from "./theme";
 
-export const Brand: React.FC<{size?: number}> = ({size = 34}) => (
+export const Brand: React.FC<{ size?: number }> = ({ size = 34 }) => (
   <div
     style={{
       fontFamily: theme.font,
@@ -10,6 +10,6 @@ export const Brand: React.FC<{size?: number}> = ({size = 34}) => (
       color: theme.text,
     }}
   >
-    EVC <span style={{color: theme.accent}}>ACADEMY</span>
+    EVC <span style={{ color: theme.accent }}>ACADEMY</span>
   </div>
 );

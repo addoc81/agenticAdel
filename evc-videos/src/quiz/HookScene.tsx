@@ -1,24 +1,36 @@
-import {AbsoluteFill, Audio, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {Background} from './Background';
-import {Brand} from './Brand';
-import {theme} from './theme';
+import {
+  AbsoluteFill,
+  Audio,
+  interpolate,
+  spring,
+  staticFile,
+  useCurrentFrame,
+  useVideoConfig,
+} from "remotion";
+import { Background } from "./Background";
+import { Brand } from "./Brand";
+import { theme } from "./theme";
 
 export const HookScene: React.FC = () => {
   const frame = useCurrentFrame();
-  const {fps} = useVideoConfig();
+  const { fps } = useVideoConfig();
   const pop = (delay: number) =>
-    spring({frame: frame - delay, fps, config: {damping: 12, stiffness: 160}});
+    spring({
+      frame: frame - delay,
+      fps,
+      config: { damping: 12, stiffness: 160 },
+    });
 
   return (
-    <AbsoluteFill style={{fontFamily: theme.font, color: theme.text}}>
+    <AbsoluteFill style={{ fontFamily: theme.font, color: theme.text }}>
       <Background tint={theme.bad} />
-      <Audio src={staticFile('whoosh.wav')} />
+      <Audio src={staticFile("whoosh.wav")} />
       <AbsoluteFill
         style={{
-          padding: '160px 90px',
-          justifyContent: 'center',
-          alignItems: 'center',
-          textAlign: 'center',
+          padding: "160px 90px",
+          justifyContent: "center",
+          alignItems: "center",
+          textAlign: "center",
           gap: 48,
         }}
       >
@@ -26,7 +38,7 @@ export const HookScene: React.FC = () => {
           style={{
             transform: `scale(${pop(0)})`,
             background: theme.bad,
-            padding: '16px 34px',
+            padding: "16px 34px",
             borderRadius: 999,
             fontWeight: 800,
             fontSize: 40,
@@ -45,13 +57,15 @@ export const HookScene: React.FC = () => {
         >
           3 urgences.
           <br />
-          <span style={{color: theme.gold}}>5 secondes</span>
+          <span style={{ color: theme.gold }}>5 secondes</span>
           <br />
           chacune.
         </div>
         <div
           style={{
-            opacity: interpolate(frame, [22, 34], [0, 1], {extrapolateRight: 'clamp'}),
+            opacity: interpolate(frame, [22, 34], [0, 1], {
+              extrapolateRight: "clamp",
+            }),
             fontWeight: 700,
             fontSize: 56,
             color: theme.muted,
@@ -60,7 +74,15 @@ export const HookScene: React.FC = () => {
           Tu en as combien sur 3 ?
         </div>
       </AbsoluteFill>
-      <div style={{position: 'absolute', top: 110, width: '100%', display: 'flex', justifyContent: 'center'}}>
+      <div
+        style={{
+          position: "absolute",
+          top: 110,
+          width: "100%",
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
         <Brand />
       </div>
     </AbsoluteFill>

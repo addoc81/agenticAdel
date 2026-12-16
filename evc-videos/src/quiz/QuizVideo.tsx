@@ -12,25 +12,29 @@ import { QuestionScene } from "./QuestionScene";
 export const QUIZ_DURATION =
   HOOK_DURATION + questions.length * QUESTION_DURATION + OUTRO_DURATION;
 
-// Original background track (public/music.wav), kept low so ticks and ding stay audible
+// Original background track (public/music-*.wav, chosen via the `music` prop), kept low so ticks and ding stay audible
 const MUSIC_VOLUME = 0.32;
 
-export const QuizVideo: React.FC = () => (
+export type QuizProps = { music: string };
+
+export const QuizVideo: React.FC<QuizProps> = ({ music }) => (
   <AbsoluteFill>
-    <Audio
-      src={staticFile("music.wav")}
-      volume={(f) =>
-        interpolate(
-          f,
-          [0, 20, QUIZ_DURATION - 45, QUIZ_DURATION],
-          [0, MUSIC_VOLUME, MUSIC_VOLUME, 0],
-          {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          },
-        )
-      }
-    />
+    {music ? (
+      <Audio
+        src={staticFile(music)}
+        volume={(f) =>
+          interpolate(
+            f,
+            [0, 20, QUIZ_DURATION - 45, QUIZ_DURATION],
+            [0, MUSIC_VOLUME, MUSIC_VOLUME, 0],
+            {
+              extrapolateLeft: "clamp",
+              extrapolateRight: "clamp",
+            },
+          )
+        }
+      />
+    ) : null}
     <Series>
       <Series.Sequence name="Accroche" durationInFrames={90}>
         <HookScene />
