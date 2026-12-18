@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Folio, éditeur PDF</title>
+<meta name="claude:search" content="Folio est un éditeur PDF dans le navigateur : on ouvre un PDF, on corrige directement son texte, on surligne, dessine, ajoute des notes, signe, remplit les formulaires et réorganise les pages avant d'enregistrer. Interface sombre prune avec les pages blanches au centre, outils à gauche et miniatures des pages. Alternative libre à un lecteur PDF de bureau.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;600&family=Inter:wght@400;500;600&family=Arimo:ital,wght@0,400;0,700;1,400;1,700&family=Tinos:ital,wght@0,400;0,700;1,400;1,700&family=Cousine:ital,wght@0,400;0,700;1,400;1,700&family=Dancing+Script:wght@600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6z" fill="#ff8fa3"/><path d="M15 2v5h5" fill="#c9506a"/><path d="M9 13h8M9 16h8M9 19h5" stroke="#1a0f1f" stroke-width="1.6"/></svg><b>Folio</b></div>
+  <div class="grp">
+    <button id="bOpen" class="pri" title="Ouvrir un PDF (remplace le document)">Ouvrir</button>
+    <button id="bAdd" title="Ajouter un ou plusieurs PDF à la fin (fusion)">Fusionner</button>
+    <button id="bSave" class="acc" title="Enregistrer le PDF modifié (Ctrl+S)">Enregistrer</button>
+    <button id="bPrint" title="Imprimer">Imprimer</button>
+  </div>
+  <div class="grp">
+    <button id="bUndo" class="ic" title="Annuler (Ctrl+Z)" aria-label="Annuler"></button>
+    <button id="bRedo" class="ic" title="Rétablir (Ctrl+Y)" aria-label="Rétablir"></button>
+  </div>
+  <div class="grp zoom">
+    <button id="bZout" class="ic" title="Zoom arrière" aria-label="Zoom arrière"></button>
+    <button id="bZval" title="Ajuster à la largeur">100 %</button>
+    <button id="bZin" class="ic" title="Zoom avant" aria-label="Zoom avant"></button>
+  </div>
+  <div class="grp search">
+    <input id="q" type="search" placeholder="Rechercher dans le PDF" aria-label="Rechercher">
+    <span id="qn"></span>
+    <button id="qPrev" class="ic" title="Résultat précédent" aria-label="Résultat précédent"></button>
+    <button id="qNext" class="ic" title="Résultat suivant" aria-label="Résultat suivant"></button>
+  </div>
+  <span id="pgInfo"></span>
+</header>
+
+<nav id="tools" aria-label="Outils"></nav>
+
+<aside id="side">
+  <div class="sideHead"><span>Pages</span><button id="bBlank" title="Insérer une page blanche après la page courante">+ Page blanche</button></div>
+  <ol id="thumbs"></ol>
+</aside>
+
+<main id="view" tabindex="-1">
+  <div id="props" hidden></div>
+  <div id="pages"></div>
+  <div id="empty" hidden>
+    <p class="big">Déposez un PDF ici</p>
+    <p>ou cliquez sur <b>Ouvrir</b>. Vos fichiers restent sur votre appareil : rien n'est envoyé sur internet.</p>
+  </div>
+</main>
+
+<div id="drop" hidden><p>Lâchez pour ouvrir le PDF</p></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<dialog id="dlg"></dialog>
+
+<input id="fOpen" type="file" accept="application/pdf,.pdf" hidden>
+<input id="fAdd" type="file" accept="application/pdf,.pdf" multiple hidden>
+<input id="fImg" type="file" accept="image/*" hidden>
+
+<script src="vendor/pdf-lib.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
