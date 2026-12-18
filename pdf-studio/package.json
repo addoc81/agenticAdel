@@ -1,0 +1,91 @@
+{
+  "name": "folio-pdf",
+  "productName": "Folio",
+  "version": "1.0.0",
+  "description": "Folio, éditeur PDF : lire, corriger le texte, annoter, signer, remplir et organiser vos PDF.",
+  "author": "Folio",
+  "private": true,
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "fr.folio.pdf",
+    "productName": "Folio",
+    "copyright": "Folio",
+    "directories": {
+      "output": "dist",
+      "buildResources": "desktop/build"
+    },
+    "files": [
+      "index.html",
+      "style.css",
+      "app.js",
+      "fonts/**",
+      "vendor/**",
+      "desktop/main.cjs",
+      "desktop/preload.cjs",
+      "desktop/build/icon.png",
+      "package.json"
+    ],
+    "fileAssociations": [
+      {
+        "ext": "pdf",
+        "name": "Document PDF",
+        "description": "Document PDF",
+        "mimeType": "application/pdf",
+        "role": "Editor"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "desktop/build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Folio",
+      "installerLanguages": [
+        "fr_FR"
+      ],
+      "language": "1036"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "desktop/build/icon.png",
+      "identity": null
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "icon": "desktop/build/icon.png",
+      "maintainer": "Folio",
+      "executableName": "folio"
+    },
+    "publish": null
+  }
+}

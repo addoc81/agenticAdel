@@ -63,6 +63,9 @@ const C = new Map();     // pageId -> cache d'affichage
 const pageCache = new Map(); // "doc:index" -> promesse PDFPageProxy
 const H = { u: [], r: [], last: null };
 let dirty = false;
+// Pont vers le logiciel de bureau (Electron) : absent dans un navigateur.
+const desk = window.folio || null;
+function setDirty(v) { if (v !== dirty) { dirty = v; desk?.setDirty(v); } }
 
 const sc = () => S.zoom * 4 / 3; // pixels écran par point PDF
 
@@ -135,14 +138,20 @@ async function readFile(f) { return new Uint8Array(await f.arrayBuffer()); }
 async function openFiles(files, append) {
   files = [...files].filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
   if (!files.length) { toast('Choisissez un fichier PDF'); return; }
+  const items = [];
+  for (const f of files) items.push({ name: f.name, bytes: await readFile(f) });
+  return openItems(items, append);
+}
+// items : [{ name, bytes }] (fichiers choisis, déposés, ou reçus du logiciel de bureau)
+async function openItems(files, append) {
   toast('Ouverture…', 10000);
   try {
     let added = [];
-    for (const f of files) added = added.concat(await loadDoc(await readFile(f), f.name));
+    for (const f of files) added = added.concat(await loadDoc(f.bytes, f.name));
     if (!append || !S.pages.length) {
       select(null); SR.hits = []; SR.q = ''; $('q').value = '';
       S.pages = added; S.objs = {}; S.name = files[0].name.replace(/\.pdf$/i, '');
-      H.u = []; H.r = []; H.last = snap(); dirty = false;
+      H.u = []; H.r = []; H.last = snap(); setDirty(false);
       S.zoom = fitZoom();
     } else {
       S.pages = S.pages.concat(added); commit();
@@ -175,13 +184,13 @@ const snap = () => JSON.stringify({ pages: S.pages, objs: S.objs });
 function commit() {
   const now = snap(); if (now === H.last) return;
   H.u.push(H.last); if (H.u.length > 150) H.u.shift();
-  H.r = []; H.last = now; dirty = true; updUndo();
+  H.r = []; H.last = now; setDirty(true); updUndo();
 }
 function restore(str) {
   const prev = S.pages.map((p) => p.id + p.rot).join();
   const d = JSON.parse(str); S.pages = d.pages; S.objs = d.objs; H.last = str; select(null);
   if (S.pages.map((p) => p.id + p.rot).join() !== prev) rebuild(); else S.pages.forEach((p) => drawObjs(p.id));
-  updUndo(); dirty = true;
+  updUndo(); setDirty(true);
 }
 function undo() { if (!H.u.length) return; H.r.push(H.last); restore(H.u.pop()); }
 function redo() { if (!H.r.length) return; H.u.push(H.last); restore(H.r.pop()); }
@@ -272,14 +281,14 @@ async function renderForms(p, pg, c) {
   const layer = new pdfjs.AnnotationLayer({ div: c.ann, page: pg, viewport: vp, linkService,
     annotationStorage: S.docs.get(p.doc).pdf.annotationStorage });
   await layer.render({ annotations: annots, renderForms: true, linkService, enableScripting: false });
-  c.ann.addEventListener('input', () => { dirty = true; });
+  c.ann.addEventListener('input', () => setDirty(true));
 }
 function visiblePages() { return S.pages.filter((p) => C.get(p.id)?.vis).map((p) => p.id); }
 
 /* ---------- zoom ---------- */
 function fitZoom() {
   const maxW = Math.max(...S.pages.map((p) => (p.rot % 180 ? p.h : p.w)), 300);
-  const avail = $('view').clientWidth - 48;
+  const avail = $('view').clientWidth - 64; // marge + place de la barre de défilement
   return clamp(avail / (maxW * 4 / 3), 0.3, 1.25);
 }
 let zT;
@@ -971,28 +980,66 @@ async function save() {
   let bytes;
   try { bytes = await buildPdf(); } catch (e) { console.error(e); toast('Erreur pendant l\'enregistrement'); return; }
   const name = `${S.name}-modifie.pdf`;
+  if (desk) {
+    try {
+      const where = await desk.saveFile(name, bytes);
+      if (where) { setDirty(false); toast('Enregistré : ' + where, 4000); } else toast('Enregistrement annulé');
+    } catch (e) { console.error(e); toast('Impossible d\'écrire le fichier'); }
+    return;
+  }
   if (window.claude) {
     if (!downloads) { toast('Téléchargement indisponible dans cette vue. Ouvrez Folio depuis son lien.'); return; }
-    try { await downloads.save({ filename: name, data: new Blob([bytes], { type: 'application/pdf' }) }); dirty = false; toast('PDF enregistré'); }
+    try { await downloads.save({ filename: name, data: new Blob([bytes], { type: 'application/pdf' }) }); setDirty(false); toast('PDF enregistré'); }
     catch (e) { toast(e?.code === 'declined' ? 'Enregistrement annulé' : 'Enregistrement impossible ici'); }
     return;
   }
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  dirty = false; toast('PDF enregistré dans vos téléchargements');
+  setDirty(false); toast('PDF enregistré dans vos téléchargements');
 }
 async function print() {
   if (!S.pages.length) return;
   if (window.claude) { toast('Impression indisponible ici : enregistrez le PDF puis imprimez-le', 4000); return; }
-  toast('Préparation de l\'impression…', 20000);
-  const url = URL.createObjectURL(new Blob([await buildPdf()], { type: 'application/pdf' }));
-  const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;width:0;height:0;border:0';
-  fr.src = url; document.body.appendChild(fr);
-  fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); toast('Impression lancée'); } catch { window.open(url); } };
+  toast('Préparation de l\'impression…', 60000);
+  // On imprime une image de chaque page du PDF final : marche dans tous les navigateurs et dans le logiciel de bureau.
+  const task = pdfjs.getDocument({ data: await buildPdf(), standardFontDataUrl: V('./vendor/standard_fonts/'),
+    wasmUrl: V('./vendor/wasm/'), isEvalSupported: false });
+  const doc = await task.promise;
+  const urls = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const pg = await doc.getPage(i), vp = pg.getViewport({ scale: 2 });
+    const cv = document.createElement('canvas'); cv.width = Math.floor(vp.width); cv.height = Math.floor(vp.height);
+    await pg.render({ canvas: cv, viewport: vp, annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE }).promise;
+    urls.push(await new Promise((r) => cv.toBlob((b) => r(URL.createObjectURL(b)), 'image/jpeg', 0.92)));
+  }
+  task.destroy();
+  const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+  document.body.appendChild(fr);
+  const d = fr.contentDocument;
+  d.open();
+  d.write(`<!DOCTYPE html><html><head><title>${esc(S.name)}</title><style>@page{margin:0}html,body{margin:0}
+    img{display:block;width:100vw;height:100vh;object-fit:contain;break-after:page;page-break-after:always}img:last-child{break-after:auto;page-break-after:auto}</style></head>
+    <body>${urls.map((u) => `<img src="${u}">`).join('')}</body></html>`);
+  d.close();
+  await Promise.all([...d.images].map((im) => im.decode().catch(() => {})));
+  toast('Impression lancée');
+  fr.contentWindow.focus(); fr.contentWindow.print();
+  setTimeout(() => { fr.remove(); urls.forEach((u) => URL.revokeObjectURL(u)); }, 60000);
 }
 $('bSave').onclick = save; $('bPrint').onclick = print;
-addEventListener('beforeunload', (e) => { if (dirty && !window.claude) e.preventDefault(); });
+addEventListener('beforeunload', (e) => { if (dirty && !window.claude && !desk) e.preventDefault(); });
+if (desk) {
+  desk.onOpenFiles((items, append) => openItems(items.map((i) => ({ name: i.name, bytes: new Uint8Array(i.data) })), append));
+  const cmds = { save, print, undo, redo,
+    zin: () => setZoom(S.zoom * 1.2), zout: () => setZoom(S.zoom / 1.2), fit: () => setZoom(fitZoom()),
+    find: () => { $('q').focus(); $('q').select(); } };
+  desk.onMenu((c) => cmds[c]?.());
+  document.body.classList.add('desk');
+  // boîtes de dialogue du système pour ouvrir et fusionner
+  $('bOpen').onclick = () => desk.openDialog(false);
+  $('bAdd').onclick = () => desk.openDialog(true);
+}
 
 /* ---------- clavier ---------- */
 addEventListener('keydown', (e) => {
@@ -1065,4 +1112,5 @@ setTool('select'); updUndo();
     S.pages = await loadDoc(bytes, 'exemple.pdf'); S.name = 'exemple';
     H.last = snap(); S.zoom = fitZoom(); rebuild();
   } catch (e) { console.error(e); $('empty').hidden = false; }
+  desk?.ready(); // le logiciel de bureau peut maintenant envoyer le PDF ouvert par double-clic
 })();

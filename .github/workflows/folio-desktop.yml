@@ -1,0 +1,49 @@
+# Fabrique les installateurs du logiciel de bureau Folio (Windows, macOS, Linux).
+# Les fichiers produits se téléchargent dans l'onglet Actions de GitHub, rubrique "Artifacts".
+name: Folio - logiciel de bureau
+
+on:
+  push:
+    paths:
+      - 'pdf-studio/**'
+      - '.github/workflows/folio-desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+          - os: macos-latest
+            target: --mac
+          - os: ubuntu-latest
+            target: --linux
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: pdf-studio
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pdf-studio/package-lock.json
+      - run: npm ci
+      - run: npx electron-builder ${{ matrix.target }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Folio-${{ runner.os }}
+          path: |
+            pdf-studio/dist/*.exe
+            pdf-studio/dist/*.dmg
+            pdf-studio/dist/*.AppImage
+          if-no-files-found: error
