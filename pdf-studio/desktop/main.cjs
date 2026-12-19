@@ -51,6 +51,9 @@ function buildMenu() {
       { label: 'Ouvrir…', accelerator: 'CmdOrCtrl+O', click: () => openDialog(false) },
       { label: 'Fusionner des PDF…', accelerator: 'CmdOrCtrl+Shift+O', click: () => openDialog(true) },
       { type: 'separator' },
+      { label: 'Diviser le PDF…', click: () => send('split') },
+      { label: 'Convertir…', click: () => send('convert') },
+      { type: 'separator' },
       { label: 'Enregistrer sous…', accelerator: 'CmdOrCtrl+S', registerAccelerator: false, click: () => send('save') },
       { label: 'Imprimer…', accelerator: 'CmdOrCtrl+P', click: () => send('print') },
       ...(mac ? [] : [{ type: 'separator' }, { role: 'quit', label: 'Quitter' }]),
@@ -100,14 +103,17 @@ function createWindow() {
   win.on('closed', () => { win = null; ready = false; });
 }
 
+const KINDS = { pdf: 'Document PDF', zip: 'Archive ZIP', docx: 'Document Word', png: 'Image PNG', jpg: 'Image JPEG', txt: 'Fichier texte' };
 ipcMain.handle('save-file', async (_e, name, bytes) => {
-  const r = await dialog.showSaveDialog(win, { title: 'Enregistrer le PDF', defaultPath: path.join(lastDir || app.getPath('documents'), name),
-    filters: [{ name: 'Document PDF', extensions: ['pdf'] }] });
+  const ext = (path.extname(String(name)).slice(1) || 'pdf').toLowerCase();
+  if (!KINDS[ext]) throw new Error('Type de fichier non pris en charge');
+  const r = await dialog.showSaveDialog(win, { title: 'Enregistrer', defaultPath: path.join(lastDir || app.getPath('documents'), path.basename(String(name))),
+    filters: [{ name: KINDS[ext], extensions: [ext] }] });
   if (r.canceled || !r.filePath) return null;
-  const file = /\.pdf$/i.test(r.filePath) ? r.filePath : r.filePath + '.pdf';
+  const file = r.filePath.toLowerCase().endsWith('.' + ext) ? r.filePath : r.filePath + '.' + ext;
   await fs.writeFile(file, Buffer.from(bytes));
   lastDir = path.dirname(file);
-  app.addRecentDocument(file);
+  if (ext === 'pdf') app.addRecentDocument(file);
   return file;
 });
 ipcMain.handle('open-dialog', (_e, append) => openDialog(!!append));

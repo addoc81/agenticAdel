@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Folio, éditeur PDF</title>
-<meta name="claude:search" content="Folio est un éditeur PDF dans le navigateur : on ouvre un PDF, on corrige directement son texte, on surligne, dessine, ajoute des notes, signe, remplit les formulaires et réorganise les pages avant d'enregistrer. Interface sombre prune avec les pages blanches au centre, outils à gauche et miniatures des pages. Alternative libre à un lecteur PDF de bureau.">
+<meta name="claude:search" content="Folio est un éditeur PDF dans le navigateur : on ouvre un PDF, on corrige directement son texte, on surligne, dessine, ajoute des notes, signe, remplit les formulaires, réorganise, fusionne ou divise les pages et convertit en Word, images ou texte avant d'enregistrer. Interface sombre prune avec les pages blanches au centre, outils à gauche et miniatures des pages. Alternative libre à un lecteur PDF de bureau.">
 <link rel="stylesheet" href="fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,6 +14,8 @@
   <div class="grp">
     <button id="bOpen" class="pri" title="Ouvrir un PDF (remplace le document)">Ouvrir</button>
     <button id="bAdd" title="Ajouter un ou plusieurs PDF à la fin (fusion)">Fusionner</button>
+    <button id="bSplit" title="Diviser le PDF en plusieurs fichiers ou extraire des pages">Diviser</button>
+    <button id="bConv" title="Convertir en Word, images, texte, ou créer un PDF à partir d'images">Convertir</button>
     <button id="bSave" class="acc" title="Enregistrer le PDF modifié (Ctrl+S)">Enregistrer</button>
     <button id="bPrint" title="Imprimer">Imprimer</button>
   </div>
@@ -59,8 +61,10 @@
 <input id="fOpen" type="file" accept="application/pdf,.pdf" hidden>
 <input id="fAdd" type="file" accept="application/pdf,.pdf" multiple hidden>
 <input id="fImg" type="file" accept="image/*" hidden>
+<input id="fConv" type="file" multiple hidden>
 
 <script src="vendor/pdf-lib.min.js"></script>
+<script src="vendor/fflate.min.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

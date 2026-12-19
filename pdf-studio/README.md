@@ -16,6 +16,9 @@ Les fichiers restent sur l'appareil : rien n'est envoyé sur internet.
 | Remplir un formulaire PDF | Outil **Sélection** (V), cliquez dans les champs |
 | Organiser les pages | Colonne de gauche : glisser-déposer, monter/descendre, pivoter, supprimer, page blanche |
 | Fusionner | **Fusionner** ajoute un ou plusieurs PDF à la fin |
+| Diviser, extraire | **Diviser** : une page par fichier, par plages (`1-3, 4-7, 8-`) ou toutes les N pages. Une seule plage = extraire ces pages. Plusieurs fichiers sont livrés dans un `.zip`. |
+| Convertir le PDF | **Convertir** : Word modifiable (texte remis en paragraphes), Word fidèle (chaque page en image), images JPG ou PNG (150 ou 300 ppp), texte brut `.txt` |
+| Créer un PDF | **Convertir** : images (JPG, PNG, WebP…) vers PDF, texte `.txt` vers PDF |
 | Lire | Zoom (Ctrl + molette), recherche sans tenir compte des accents (Ctrl+F) |
 | Enregistrer, imprimer | **Enregistrer** (Ctrl+S) produit un vrai fichier PDF ; **Imprimer** |
 
@@ -31,9 +34,9 @@ pour l'ouvrir dans Folio, alerte si vous fermez sans enregistrer, fonctionnement
 
 1. Sur GitHub, ouvrez l'onglet **Actions** du dépôt, puis l'exécution la plus récente de **Folio - logiciel de bureau**.
 2. En bas de la page, rubrique **Artifacts**, téléchargez :
-   - `Folio-Windows` : contient `Folio Setup 1.0.0.exe` ;
-   - `Folio-macOS` : contient `Folio-1.0.0-universal.dmg` (Mac Intel et Apple Silicon) ;
-   - `Folio-Linux` : contient `Folio-1.0.0.AppImage`.
+   - `Folio-Windows` : contient `Folio Setup 1.1.0.exe` ;
+   - `Folio-macOS` : contient `Folio-1.1.0-universal.dmg` (Mac Intel et Apple Silicon) ;
+   - `Folio-Linux` : contient `Folio-1.1.0.AppImage`.
 3. Décompressez le fichier `.zip` téléchargé.
 
 ### Installer
@@ -41,11 +44,11 @@ pour l'ouvrir dans Folio, alerte si vous fermez sans enregistrer, fonctionnement
 Le logiciel n'est pas encore « signé » (certificat payant, environ 100 à 400 € par an selon le système),
 donc votre ordinateur affiche un avertissement la première fois :
 
-- **Windows** : lancez `Folio Setup 1.0.0.exe`. Si « Windows a protégé votre ordinateur » s'affiche,
+- **Windows** : lancez `Folio Setup 1.1.0.exe`. Si « Windows a protégé votre ordinateur » s'affiche,
   cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
 - **Mac** : ouvrez le `.dmg`, glissez Folio dans **Applications**. Au premier lancement, si le Mac refuse,
   ouvrez **Réglages système > Confidentialité et sécurité**, puis cliquez sur **Ouvrir quand même** en bas.
-- **Linux** : rendez le fichier exécutable (`chmod +x Folio-1.0.0.AppImage`) puis lancez-le.
+- **Linux** : rendez le fichier exécutable (`chmod +x Folio-1.1.0.AppImage`) puis lancez-le.
 
 ### Construire soi-même
 
@@ -78,6 +81,12 @@ puis ouvrez http://localhost:8000 dans Chrome, Edge, Firefox ou Safari.
   (Helvetica, Times ou Courier) : très proche, mais pas toujours identique à une police spéciale.
   Les caractères hors alphabet latin (grec, arabe, emoji) sont remplacés par « ? » dans le fichier enregistré.
 - Le texte écrit en biais ou à la verticale ne peut pas être corrigé (on peut le masquer et réécrire par-dessus).
+- **Masquer et corriger cachent l'ancien texte sans l'effacer du fichier** : il reste présent sous le cache blanc
+  (copiable par un logiciel). Ne vous en servez pas pour anonymiser des données confidentielles. Les conversions
+  Word et texte de Folio, elles, ignorent bien ce texte caché.
+- « Word modifiable » reprend le texte et sa taille, pas les tableaux, les colonnes ni les images ; pour une copie
+  visuellement identique, choisissez « Word fidèle ». Un PDF scanné (photo) ne contient pas de texte.
+- Pas de conversion vers Excel ou PowerPoint, ni de Word vers PDF (il faudrait reproduire la mise en page de Word).
 - Un formulaire rempli est « aplati » à l'enregistrement : les valeurs deviennent du contenu fixe.
 - Les PDF protégés par un mot de passe s'ouvrent, mais un PDF chiffré peut être mal réenregistré.
 
@@ -86,4 +95,4 @@ puis ouvrez http://localhost:8000 dans Chrome, Edge, Firefox ou Safari.
 - `index.html`, `style.css`, `app.js` : l'application.
 - `desktop/` : le logiciel de bureau (fenêtre, menus, accès aux fichiers) et son icône.
 - `fonts/` : polices incluses (SIL OFL / Apache 2.0) pour fonctionner hors ligne.
-- `vendor/` : pdf.js 6.5.438 (version « legacy », compatible navigateurs plus anciens) et pdf-lib 1.17.1, avec leurs licences.
+- `vendor/` : pdf.js 6.5.438 (version « legacy », compatible navigateurs plus anciens), pdf-lib 1.17.1 et fflate 0.8.4 (fichiers zip et Word), avec leurs licences.

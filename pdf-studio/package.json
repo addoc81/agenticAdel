@@ -1,7 +1,7 @@
 {
   "name": "folio-pdf",
   "productName": "Folio",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Folio, éditeur PDF : lire, corriger le texte, annoter, signer, remplir et organiser vos PDF.",
   "author": "Folio",
   "private": true,
