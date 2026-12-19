@@ -11,7 +11,7 @@ Les fichiers restent sur l'appareil : rien n'est envoyé sur internet.
 | --- | --- |
 | Corriger le texte existant du PDF | **Modifier le texte** (touche E) : cliquez sur une ligne, réécrivez-la. Folio masque l'ancienne ligne et réécrit la nouvelle avec la même police (sans, serif ou mono), la même taille et la même couleur. Videz la ligne pour l'effacer. Bouton « Texte d'origine » pour revenir en arrière. |
 | Ajouter du texte, une note | **Texte** (T), **Note** (N) |
-| Annoter | **Surligner** (H), **Dessin** (D), **Rectangle** (R), **Masquer** une zone (B) |
+| Annoter | **Surligner** (H), **Dessin** (D), **Rectangle** (R), **Masquer** une zone (B), avec effacement définitif à l'enregistrement |
 | Signer | **Signer** : dessinez ou tapez votre nom ; la signature est mémorisée sur l'appareil |
 | Remplir un formulaire PDF | Outil **Sélection** (V), cliquez dans les champs |
 | Organiser les pages | Colonne de gauche : glisser-déposer, monter/descendre, pivoter, supprimer, page blanche |
@@ -34,9 +34,9 @@ pour l'ouvrir dans Folio, alerte si vous fermez sans enregistrer, fonctionnement
 
 1. Sur GitHub, ouvrez l'onglet **Actions** du dépôt, puis l'exécution la plus récente de **Folio - logiciel de bureau**.
 2. En bas de la page, rubrique **Artifacts**, téléchargez :
-   - `Folio-Windows` : contient `Folio Setup 1.1.0.exe` ;
-   - `Folio-macOS` : contient `Folio-1.1.0-universal.dmg` (Mac Intel et Apple Silicon) ;
-   - `Folio-Linux` : contient `Folio-1.1.0.AppImage`.
+   - `Folio-Windows` : contient `Folio Setup 1.2.0.exe` ;
+   - `Folio-macOS` : contient `Folio-1.2.0-universal.dmg` (Mac Intel et Apple Silicon) ;
+   - `Folio-Linux` : contient `Folio-1.2.0.AppImage`.
 3. Décompressez le fichier `.zip` téléchargé.
 
 ### Installer
@@ -44,11 +44,11 @@ pour l'ouvrir dans Folio, alerte si vous fermez sans enregistrer, fonctionnement
 Le logiciel n'est pas encore « signé » (certificat payant, environ 100 à 400 € par an selon le système),
 donc votre ordinateur affiche un avertissement la première fois :
 
-- **Windows** : lancez `Folio Setup 1.1.0.exe`. Si « Windows a protégé votre ordinateur » s'affiche,
+- **Windows** : lancez `Folio Setup 1.2.0.exe`. Si « Windows a protégé votre ordinateur » s'affiche,
   cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
 - **Mac** : ouvrez le `.dmg`, glissez Folio dans **Applications**. Au premier lancement, si le Mac refuse,
   ouvrez **Réglages système > Confidentialité et sécurité**, puis cliquez sur **Ouvrir quand même** en bas.
-- **Linux** : rendez le fichier exécutable (`chmod +x Folio-1.1.0.AppImage`) puis lancez-le.
+- **Linux** : rendez le fichier exécutable (`chmod +x Folio-1.2.0.AppImage`) puis lancez-le.
 
 ### Construire soi-même
 
@@ -81,9 +81,13 @@ puis ouvrez http://localhost:8000 dans Chrome, Edge, Firefox ou Safari.
   (Helvetica, Times ou Courier) : très proche, mais pas toujours identique à une police spéciale.
   Les caractères hors alphabet latin (grec, arabe, emoji) sont remplacés par « ? » dans le fichier enregistré.
 - Le texte écrit en biais ou à la verticale ne peut pas être corrigé (on peut le masquer et réécrire par-dessus).
-- **Masquer et corriger cachent l'ancien texte sans l'effacer du fichier** : il reste présent sous le cache blanc
-  (copiable par un logiciel). Ne vous en servez pas pour anonymiser des données confidentielles. Les conversions
-  Word et texte de Folio, elles, ignorent bien ce texte caché.
+- **Effacement définitif** : quand le document contient des zones masquées ou du texte corrigé, Folio demande à
+  l'enregistrement (et à la division) s'il faut effacer définitivement l'ancien texte. Si oui, ces pages sont
+  reconstruites à partir de leur image (200 ppp) : le texte caché disparaît vraiment du fichier, le texte visible
+  reste recherchable. Contrepartie : ces pages deviennent plus lourdes et légèrement moins nettes au très fort zoom,
+  et leurs liens ou commentaires PDF sont retirés. Les autres pages restent identiques.
+  Vérifiez toujours le résultat avant de partager des données de patients : un texte que la zone ne couvre
+  qu'en partie reste visible sur l'image.
 - « Word modifiable » reprend le texte et sa taille, pas les tableaux, les colonnes ni les images ; pour une copie
   visuellement identique, choisissez « Word fidèle ». Un PDF scanné (photo) ne contient pas de texte.
 - Pas de conversion vers Excel ou PowerPoint, ni de Word vers PDF (il faudrait reproduire la mise en page de Word).

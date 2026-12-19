@@ -2,7 +2,8 @@
 // Affichage : pdf.js. Écriture du PDF : pdf-lib. Tout se passe sur l'appareil.
 import * as pdfjs from './vendor/pdf.min.js';
 
-const { PDFDocument, StandardFonts, rgb, degrees, BlendMode,
+const { PDFDocument, StandardFonts, rgb, degrees, BlendMode, pushGraphicsState, popGraphicsState,
+  setTextRenderingMode, TextRenderingMode, setCharacterSqueeze,
   PDFTextField, PDFCheckBox, PDFRadioGroup, PDFDropdown, PDFOptionList } = window.PDFLib;
 
 const V = (p) => new URL(p, import.meta.url).href;
@@ -692,7 +693,7 @@ function renderProps() {
   const hasColor = o ? o.type !== 'img' : ['text', 'hl', 'ink', 'rect'].includes(tool);
   if (!o && !['text', 'note', 'hl', 'ink', 'rect', 'wo', 'edit'].includes(tool)) { bar.hidden = true; return; }
   if (tool === 'edit' && !o) { bar.hidden = false; bar.innerHTML = '<span class="lab">Cliquez sur une ligne pour la réécrire. Videz-la pour effacer ce texte.</span>'; return; }
-  if (tool === 'wo' && !o) { bar.hidden = false; bar.innerHTML = '<span class="lab">Tracez un rectangle pour masquer une zone (fond blanc). Masque visuel : le texte dessous reste dans le fichier.</span>'; return; }
+  if (tool === 'wo' && !o) { bar.hidden = false; bar.innerHTML = '<span class="lab">Tracez un rectangle pour masquer une zone (fond blanc). À l’enregistrement, Folio propose de l’effacer définitivement du fichier.</span>'; return; }
   const cur = o ? (o.type === 'text' && o.bg ? o.bg : o.color) : tool === 'hl' ? S.def.hl : S.def.color;
   let h = '';
   if (hasColor) {
@@ -878,8 +879,82 @@ function askPassword(wrong) {
   });
 }
 
+
+/* ---------- effacement définitif ---------- */
+// Une page "masquée" contient une zone Masquer ou une ligne corrigée (l'ancien texte est caché dessous).
+const masked = (p) => (S.objs[p.id] || []).some((o) => o.type === 'wo' || o.cover);
+// Zones dont l'ancien texte doit disparaître, et texte écrit dans Folio à reprendre tel quel.
+function pageMasks(p) {
+  const masks = [], extra = [];
+  for (const o of (p && S.objs[p.id]) || []) {
+    if (o.type === 'wo') masks.push(o);
+    if (o.type !== 'text') continue;
+    if (o.cover) masks.push(o.cover);
+    const lines = o.text.split('\n'), pad = o.bg ? 4 : 0, wMax = Math.max(...lines.map((l) => l.length)) * o.fs * 0.6;
+    masks.push({ x: o.x - pad, y: o.y - pad, w: wMax + pad * 2, h: lines.length * o.fs * 1.2 + pad * 2 });
+    lines.forEach((l, k) => { if (l.trim()) extra.push({ x: o.x, base: o.y + FONTS[o.font].K * o.fs + k * o.fs * 1.2, w: l.length * o.fs * 0.5, fs: o.fs, str: l }); });
+  }
+  return { masks, extra };
+}
+// Reconstruit chaque page masquée à partir de son image (200 ppp) : tout ce qui était caché disparaît du fichier.
+// Une couche de texte invisible garde le texte visible recherchable et copiable. Les autres pages sont copiées telles quelles.
+async function redactPages(bytes) {
+  const src = await PDFDocument.load(bytes);
+  const task = pdfjs.getDocument({ data: bytes.slice(), standardFontDataUrl: V('./vendor/standard_fonts/'), wasmUrl: V('./vendor/wasm/'), isEvalSupported: false });
+  try {
+    const doc = await task.promise;
+    const fin = await PDFDocument.create(), helv = await fin.embedFont(StandardFonts.Helvetica);
+    for (const [i, p] of S.pages.entries()) {
+      if (!masked(p)) { const [cp] = await fin.copyPages(src, [i]); fin.addPage(cp); continue; }
+      toast(`Effacement définitif : page ${i + 1} / ${S.pages.length}`, 60000);
+      const pg = await doc.getPage(i + 1);
+      const vp = pg.getViewport({ scale: 1, rotation: p.irot }), rvp = pg.getViewport({ scale: 200 / 72, rotation: p.irot });
+      const cv = document.createElement('canvas'); cv.width = Math.floor(rvp.width); cv.height = Math.floor(rvp.height);
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height);
+      await pg.render({ canvas: cv, viewport: rvp, annotationMode: pdfjs.AnnotationMode.ENABLE_STORAGE }).promise;
+      const jpg = new Uint8Array(await (await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.9))).arrayBuffer());
+      cv.width = cv.height = 0;
+      const np = fin.addPage([vp.width, vp.height]);
+      np.drawImage(await fin.embedJpg(jpg), { x: 0, y: 0, width: vp.width, height: vp.height });
+      const { masks, extra } = pageMasks(p);
+      for (const r of (await pageRows(pg, masks, p.irot, extra)).rows) {
+        const s = safeText(helv, r.str.replace(/\t/g, ' '));
+        if (!s.trim()) continue;
+        const sq = clamp((Math.max(1, r.end - r.x) / Math.max(1, helv.widthOfTextAtSize(s, r.fs))) * 100, 10, 500);
+        np.pushOperators(pushGraphicsState(), setTextRenderingMode(TextRenderingMode.Invisible), setCharacterSqueeze(sq));
+        np.drawText(s, { x: r.x, y: vp.height - r.base, size: r.fs, font: helv });
+        np.pushOperators(popGraphicsState());
+      }
+      if (p.rot) np.setRotation(degrees(p.rot));
+    }
+    fin.setProducer('Folio'); fin.setCreator('Folio');
+    return fin.save();
+  } finally { task.destroy(); }
+}
+// Demande, si le document contient des zones masquées ou corrigées : true = effacement définitif, false = garder, null = annuler.
+function askRedact() {
+  const n = S.pages.filter(masked).length;
+  if (!n) return Promise.resolve(false);
+  return new Promise((res) => {
+    const dlg = $('dlg');
+    dlg.innerHTML = `<h2>Effacer définitivement le texte caché ?</h2>
+      <p>${n} page${n > 1 ? 's contiennent' : ' contient'} des zones masquées ou du texte corrigé.</p>
+      <label class="opt"><input type="radio" name="rd" value="1" checked><span><b>Effacement définitif</b> (recommandé pour les données confidentielles)<br>
+        <small>Ces pages sont reconstruites à partir de leur image : ce qui est caché disparaît vraiment du fichier. Le texte visible reste recherchable.</small></span></label>
+      <label class="opt"><input type="radio" name="rd" value="0"><span><b>Garder le texte d'origine en qualité vectorielle</b><br>
+        <small>Le texte d'origine reste caché sous le cache et peut être récupéré par un logiciel.</small></span></label>
+      <div class="row end"><button id="rdX">Annuler</button><button class="acc" id="rdOk">Continuer</button></div>`;
+    dlg.showModal();
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; dlg.close(); res(v); };
+    $('rdX').onclick = () => fin(null);
+    $('rdOk').onclick = () => fin(dlg.querySelector('[name=rd]:checked').value === '1');
+    dlg.addEventListener('cancel', () => fin(null), { once: true });
+  });
+}
+
 /* ---------- export : construire le PDF final ---------- */
-async function buildPdf() {
+async function buildPdf(opts = {}) {
   const out = await PDFDocument.create();
   const fonts = {};
   const font = async (o) => {
@@ -938,7 +1013,8 @@ async function buildPdf() {
     }
   }
   out.setProducer('Folio'); out.setCreator('Folio');
-  return out.save();
+  const bytes = await out.save();
+  return opts.redact && S.pages.some(masked) ? redactPages(bytes) : bytes;
 }
 function safeText(f, s) {
   let r = '';
@@ -999,9 +1075,11 @@ async function saveOut(name, bytes) {
 async function save() {
   if (!S.pages.length) return;
   document.activeElement?.blur?.();
+  const redact = await askRedact();
+  if (redact === null) return;
   toast('Préparation du PDF…', 20000);
   let bytes;
-  try { bytes = await buildPdf(); } catch (e) { console.error(e); toast('Erreur pendant l\'enregistrement'); return; }
+  try { bytes = await buildPdf({ redact }); } catch (e) { console.error(e); toast('Erreur pendant l\'enregistrement'); return; }
   if (await saveOut(`${S.name}-modifie.pdf`, bytes)) setDirty(false);
 }
 async function print() {
@@ -1099,8 +1177,10 @@ function openSplit() {
 }
 async function doSplit(groups) {
   try {
+    const redact = await askRedact();
+    if (redact === null) return;
     toast('Découpage du PDF…', 60000);
-    const full = await PDFDocument.load(await buildPdf());
+    const full = await PDFDocument.load(await buildPdf({ redact }));
     const files = {};
     for (const [i, g] of groups.entries()) {
       toast(`Découpage : fichier ${i + 1} / ${groups.length}`, 60000);
@@ -1168,16 +1248,25 @@ async function pageImage(pg, dpi, type) {
 // masks : zones masquées ou corrigées dans Folio (coordonnées de la page sans rotation ajoutée) : leur ancien texte est ignoré.
 async function pageRows(pg, masks = [], rot = pg.rotate, extra = []) {
   const vp = pg.getViewport({ scale: 1, rotation: rot }), tc = await pg.getTextContent();
-  const hidden = (x, y) => masks.some((m) => x >= m.x && x <= m.x + m.w && y >= m.y && y <= m.y + m.h);
   const its = [];
   for (const it of tc.items) {
     if (!it.str || !it.str.trim()) continue;
     const tx = pdfjs.Util.transform(vp.transform, it.transform), fs = Math.hypot(tx[2], tx[3]);
     if (fs < 1 || Math.abs(Math.atan2(tx[1], tx[0])) > 0.02) continue;
-    if (hidden(tx[4] + Math.min(it.width / 2, fs), tx[5] - fs * 0.35)) continue;
-    its.push({ x: tx[4], base: tx[5], w: it.width, fs, str: it.str });
+    // Zones masquées : on retire chaque caractère qui touche une zone, même en partie (prudence).
+    const top = tx[5] - fs * 0.8, bot = tx[5] + fs * 0.15, x0 = tx[4], w = it.width;
+    const hit = masks.filter((m) => m.x < x0 + w && m.x + m.w > x0 && Math.min(bot, m.y + m.h) - Math.max(top, m.y) > fs * 0.2);
+    if (!hit.length) { its.push({ x: x0, base: tx[5], w, fs, str: it.str }); continue; }
+    const ch = [...it.str], cw = w / Math.max(1, ch.length);
+    let run = null;
+    ch.forEach((c, k) => {
+      const a0 = x0 + k * cw, a1 = a0 + cw;
+      if (hit.some((m) => m.x < a1 && m.x + m.w > a0)) { run = null; return; }
+      if (!run) { run = { x: a0, base: tx[5], w: 0, fs, str: '' }; its.push(run); }
+      run.str += c; run.w = a1 - run.x;
+    });
   }
-  its.push(...extra);
+  its.splice(0, its.length, ...its.filter((t) => t.str.trim()), ...extra);
   its.sort((p, q) => Math.abs(p.base - q.base) < p.fs * 0.3 ? p.x - q.x : p.base - q.base);
   const rows = [];
   for (const it of its) {
@@ -1257,17 +1346,7 @@ async function convertTo(kind, dpi) {
     const pages = [];
     for (let i = 1; i <= n; i++) {
       toast(`Lecture du texte : page ${i} / ${n}`, 60000);
-      // Texte ajouté ou corrigé dans Folio : repris tel quel ; l'ancien texte caché dessous est ignoré.
-      const objs = S.objs[S.pages[i - 1]?.id] || [], masks = [], extra = [];
-      for (const o of objs) {
-        if (o.type === 'wo') masks.push(o);
-        if (o.type !== 'text') continue;
-        if (o.cover) masks.push(o.cover);
-        const lines = o.text.split('\n'), pad = o.bg ? 4 : 0, wMax = Math.max(...lines.map((l) => l.length)) * o.fs * 0.6;
-        masks.push({ x: o.x - pad, y: o.y - pad, w: wMax + pad * 2, h: lines.length * o.fs * 1.2 + pad * 2 });
-        lines.forEach((l, k) => { if (l.trim()) extra.push({ x: o.x, base: o.y + FONTS[o.font].K * o.fs + k * o.fs * 1.2, w: l.length * o.fs * 0.5, fs: o.fs, str: l }); });
-      }
-      const sp = S.pages[i - 1];
+      const sp = S.pages[i - 1], { masks, extra } = pageMasks(sp);
       pages.push(await pageRows(await doc.getPage(i), masks, sp ? sp.irot : undefined, extra));
     }
     if (!pages.some((p) => p.rows.length)) {
