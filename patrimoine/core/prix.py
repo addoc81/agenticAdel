@@ -103,6 +103,37 @@ def recuperer_prix_historique(coingecko_id: str, jour: date, session=None, timeo
     return (rep.json().get("market_data") or {}).get("current_price", {}).get("eur")
 
 
+URL_COINGECKO_PLAGE = "https://api.coingecko.com/api/v3/coins/{id}/market_chart/range"
+
+
+def recuperer_historique_plage(coingecko_id: str, debut: date, fin: date, session=None,
+                               timeout=20) -> dict[str, float]:
+    """Prix quotidiens en euros entre deux dates, en une seule demande : {"AAAA-MM-JJ": prix}.
+
+    L'accès gratuit de CoinGecko couvre environ la dernière année ; au-delà, la réponse
+    est vide (les montants seront alors à compléter à la main)."""
+    from datetime import datetime, timedelta, timezone
+    http = session or requests
+    t0 = datetime(debut.year, debut.month, debut.day, tzinfo=timezone.utc) - timedelta(days=1)
+    t1 = datetime(fin.year, fin.month, fin.day, tzinfo=timezone.utc) + timedelta(days=2)
+    try:
+        rep = http.get(URL_COINGECKO_PLAGE.format(id=coingecko_id),
+                       params={"vs_currency": "eur", "from": int(t0.timestamp()),
+                               "to": int(t1.timestamp())},
+                       headers=_entetes_coingecko(), timeout=timeout)
+    except requests.RequestException as e:
+        raise ErreurPrix(f"Impossible de joindre CoinGecko ({e.__class__.__name__}).") from e
+    if rep.status_code == 429:
+        raise ErreurPrix("CoinGecko limite le nombre de demandes : réessayez dans une minute.")
+    if rep.status_code != 200:
+        return {}
+    res = {}
+    for ts, valeur in rep.json().get("prices") or []:
+        jour = datetime.fromtimestamp(ts / 1000, tz=timezone.utc).date().isoformat()
+        res.setdefault(jour, float(valeur))       # premier prix du jour (vers minuit UTC)
+    return res
+
+
 def _yahoo_dernier_cours(ticker, http, timeout):
     rep = http.get(URL_YAHOO.format(ticker=ticker), params={"range": "5d", "interval": "1d"},
                    headers=ENTETES_YAHOO, timeout=timeout)

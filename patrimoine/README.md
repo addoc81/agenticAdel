@@ -1,15 +1,18 @@
-# Mon Patrimoine — V4
+# Mon Patrimoine — V5
 
 Votre tableau de bord personnel : crypto (Kraken, SwissBorg, OKX…), assurances-vie Linxea,
 PEA et compte-titres (Fortuneo, BoursoBank, Trade Republic…), prix de revient, plus-values,
 répartition, **moteur de règles de finance islamique**, **calcul de la purification**,
-**suivi des enveloppes fiscales** et **aide au calcul des impôts**.
+**suivi des enveloppes fiscales**, **aide au calcul des impôts** et **synchronisation
+automatique** de Kraken, OKX et SwissBorg.
 
 **Vos données restent sur votre ordinateur.** Elles sont dans un seul fichier
 (`donnees/patrimoine.db`) qui n'est jamais envoyé sur Internet ni sur GitHub.
 Seule exception : pour connaître les prix, l'application demande à CoinGecko le cours des
 cryptos (par exemple « bitcoin, solana ») et à Yahoo Finance le cours des actions et ETF
 (par exemple « AI.PA »), sans rien envoyer de vos quantités ni de vos montants.
+Si vous activez la synchronisation, l'application interroge aussi Kraken et OKX avec **vos
+clés en lecture seule** : elle lit votre historique, elle ne peut ni trader ni retirer.
 
 ---
 
@@ -79,7 +82,9 @@ pour avoir l'icône sur votre bureau.
      « Yahoo Finance », et tapez son code Yahoo : `.PA` pour Paris (ex. `AI.PA` pour
      Air Liquide), `.AS` Amsterdam, `.DE` Francfort, `.L` Londres. Vous le trouvez en
      cherchant le nom de l'action sur finance.yahoo.com.
-5. **Saisir vos opérations** (menu « Opérations ») :
+5. **Kraken, OKX, SwissBorg : le plus simple est le menu « Synchronisation »** (voir § 8),
+   qui récupère vos opérations tout seul.
+   **Sinon, saisissez vos opérations** (menu « Opérations ») :
    - Crypto : chaque **achat** / **vente** avec la quantité, le montant en euros et les frais.
      Vous trouvez ces chiffres dans l'historique de Kraken et SwissBorg.
      ⚠️ Indiquez si l'opération s'est faite **contre des euros** ou **contre une autre
@@ -209,7 +214,48 @@ Le menu « Impôts », pour l'année choisie :
 
 ---
 
-## 8. Sauvegarde
+## 8. Synchronisation Kraken, OKX, SwissBorg (nouveau en V5)
+
+Menu « Synchronisation » : choisissez le compte, puis la méthode.
+
+| Plateforme | Méthode | Ce qui est récupéré |
+|---|---|---|
+| **Kraken** | Clé API en lecture seule (recommandé), ou fichier d'export `ledgers.csv` | Tout l'historique : achats, ventes, échanges, récompenses de staking, dépôts et retraits |
+| **OKX** | Clé API en lecture seule | Ordres, conversions, intérêts « Simple Earn », dépôts et retraits des **3 derniers mois** (limite d'OKX) : synchronisez au moins une fois par trimestre |
+| **SwissBorg** | Fichier « Relevé de compte » (Excel) | Achats, ventes, échanges, rendements (Smart Yield, etc.), dépôts et retraits. SwissBorg n'a pas de clé API pour les particuliers |
+
+Le guide pas à pas pour créer chaque clé (avec les seules cases à cocher) est affiché dans
+l'application.
+
+**Comment ça marche :**
+1. L'application lit l'historique et affiche un **aperçu** : opérations à importer, déjà
+   importées, à saisir à la main, transferts à vérifier. **Rien n'est enregistré à ce stade.**
+2. Vous cliquez sur « Importer » : les opérations sont ajoutées, et les cryptos nouvelles
+   sont créées automatiquement dans le compte.
+3. La fois suivante, seules les **nouvelles** opérations sont proposées : pas de doublon.
+4. Bouton « Vérifier les soldes » (Kraken, OKX) : compare les quantités de la plateforme
+   avec celles de l'application, pour repérer un oubli.
+
+**Bon à savoir :**
+- **Vous avez déjà saisi des opérations à la main ?** Dans « Options », choisissez une date
+  de début (le lendemain de votre dernière saisie), sinon elles seront en double. Ou
+  supprimez vos saisies manuelles et importez tout.
+- **Échanges entre cryptos** (ex. BTC → ETH) : il faut leur valeur en euros. L'application
+  la prend chez SwissBorg (qui la fournit), ou la déduit de vos autres échanges du jour, ou
+  la demande à CoinGecko (gratuit : environ la dernière année). Sinon, l'opération est listée
+  « à saisir à la main ». Une valeur estimée est marquée « ≈ ».
+- **Transferts** (crypto envoyée d'une plateforme à une autre, ou depuis un portefeuille) :
+  ils ne sont pas importés automatiquement, car l'application ne sait pas d'où vient la
+  crypto. L'aperçu explique quoi saisir dans chaque cas.
+- **Où sont rangées les clés ?** Dans le Gestionnaire d'identification de Windows (le
+  coffre-fort du système). Jamais sur GitHub. Vous pouvez supprimer une clé à tout moment
+  dans l'application, et la révoquer sur le site de la plateforme.
+- Les rendements « Earn » / « Smart Yield » sont classés **« intérêt »** par défaut (donc
+  purifiés à 100 %) ; vous pouvez changer ce choix dans « Options ».
+
+---
+
+## 9. Sauvegarde
 
 Tout est dans `donnees/patrimoine.db`. Une fois par mois : menu « Paramètres » →
 « Télécharger une copie de sauvegarde », et rangez la copie sur une clé USB ou un disque externe.
@@ -224,13 +270,13 @@ Tout est dans `donnees/patrimoine.db`. Une fois par mois : menu « Paramètres �
 
 ---
 
-## 9. Prochaines versions
+## 10. Prochaines versions
 
 - ~~**V2** — Moteur de règles de finance islamique et purification~~ ✅
 - ~~**V3** — Enveloppes : plusieurs contrats Linxea, PEA, CTO, cours des actions et ETF~~ ✅
 - ~~**V4** — Aide au calcul des impôts et pistes légales d'optimisation~~ ✅
-- **V5** — Connexion automatique Kraken (et OKX) par clé API **en lecture seule**, import
-  direct des exports SwissBorg, lecture des relevés Linxea en PDF.
+- ~~**V5** — Synchronisation Kraken (clé API ou export), OKX (clé API), SwissBorg (export)~~ ✅
+- **V5.1** — Lecture des relevés Linxea en PDF.
 - **V6** — Questions en langage naturel (« Combien ai-je investi ce trimestre ? »),
   historique mensuel de la valeur, suivi du DCA.
 - **V7** — Tableau de bord de vie : échéances administratives, documents, rappels, objectifs.

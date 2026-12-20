@@ -153,6 +153,16 @@ CREATE TABLE IF NOT EXISTS purifications (
     montant_eur REAL NOT NULL,
     note        TEXT
 );
+
+-- Opérations importées depuis une plateforme (évite les doublons lors des synchronisations).
+-- operation_id vide = transfert déjà signalé, à ne plus signaler.
+CREATE TABLE IF NOT EXISTS imports_externes (
+    compte_id    INTEGER NOT NULL REFERENCES comptes(id) ON DELETE CASCADE,
+    ref          TEXT NOT NULL,
+    operation_id INTEGER REFERENCES operations(id) ON DELETE CASCADE,
+    date_import  TEXT NOT NULL,
+    PRIMARY KEY (compte_id, ref)
+);
 """
 
 
@@ -470,7 +480,7 @@ def lire_prix(conn):
 # --- Tout effacer ------------------------------------------------------------
 
 def tout_effacer(conn):
-    for table in ("cessions_crypto", "prix_historiques", "conformite", "purifications",
+    for table in ("imports_externes", "cessions_crypto", "prix_historiques", "conformite", "purifications",
                   "operations", "valorisations", "actifs", "comptes", "prix", "meta"):
         conn.execute(f"DELETE FROM {table}")
     conn.commit()

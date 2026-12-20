@@ -1,4 +1,4 @@
-"""Mon Patrimoine — tableau de bord personnel (V4).
+"""Mon Patrimoine — tableau de bord personnel (V5).
 
 Lancement : double-cliquez sur « lancer.bat » (Windows), ou tapez :
     streamlit run app.py
@@ -12,7 +12,7 @@ import streamlit as st
 
 import time
 
-from core import calculs, charia, db, demo, fiscal, importer, prix
+from core import calculs, charia, cles, db, demo, fiscal, importer, prix, synchro
 
 st.set_page_config(page_title="Mon Patrimoine", page_icon="📊", layout="wide")
 
@@ -83,7 +83,7 @@ page = st.sidebar.radio(
     "Menu",
     ["Tableau de bord", "Mes enveloppes", "Comptes et actifs", "Opérations",
      "Valorisations assurance-vie", "Conformité charia", "Purification", "Impôts",
-     "Import CSV", "Paramètres"],
+     "Synchronisation", "Import CSV", "Paramètres"],
 )
 st.sidebar.caption("Vos données restent sur votre ordinateur "
                    f"(fichier `{db.CHEMIN_DB.name}` dans le dossier `donnees`).")
@@ -1069,8 +1069,260 @@ def page_import():
                 st.write("• " + e)
         else:
             st.success(f"{n} ligne(s) importée(s).")
-    st.info("Les imports directs des exports **Kraken** et **SwissBorg** arrivent dans la "
-            "prochaine version.")
+    st.info("Pour **Kraken**, **OKX** et **SwissBorg**, utilisez plutôt le menu "
+            "« Synchronisation » : il lit directement leurs données.")
+
+
+# --- Page : synchronisation ---------------------------------------------------
+
+PLATEFORMES_SYNCHRO = {"Kraken": ["Connexion API (recommandé)", "Fichier d'export (ledgers.csv)"],
+                       "OKX": ["Connexion API"],
+                       "SwissBorg": ["Fichier d'export (relevé de compte)"]}
+
+GUIDE_CLE = {
+    "Kraken": """
+1. Connectez-vous sur **kraken.com** depuis un ordinateur (pas l'application Kraken).
+2. Cliquez sur votre profil (en haut à droite) → **Settings** → **API** → **Create API key**
+   (« Créer une clé API »).
+3. Nom de la clé : `Mon Patrimoine`.
+4. Dans les permissions, cochez **uniquement** :
+   - **Query Funds** (consulter les fonds) ;
+   - **Query Ledger Entries** (consulter l'historique du grand livre).
+
+   ⚠️ **Ne cochez surtout pas** « Deposit », « Withdraw », « Create & Modify Orders »
+   ni « Cancel/Close Orders ». Ainsi, même volée, la clé ne permet ni de trader ni de retirer.
+5. Cliquez sur **Generate key**. Kraken affiche la **clé** (API Key) et le **secret**
+   (Private Key) : copiez-les ci-dessous. Le secret n'est montré qu'une fois.
+""",
+    "OKX": """
+1. Connectez-vous sur **okx.com** (ou dans l'application OKX).
+2. Profil → **API** → **Créer une clé API V5**.
+3. Nom : `Mon Patrimoine`. Choisissez une **phrase secrète** (passphrase) et notez-la.
+4. Permissions : cochez **uniquement « Lecture »** (Read). ⚠️ **Pas** « Trading » ni « Retrait ».
+5. Validez (code par e-mail ou SMS). OKX affiche la **clé** et le **secret** : copiez-les
+   ci-dessous avec votre phrase secrète.
+
+Limite d'OKX : l'historique des ordres n'est disponible que sur **les 3 derniers mois**.
+Synchronisez donc au moins une fois par trimestre.
+""",
+}
+
+GUIDE_FICHIER = {
+    "Kraken": "Sur **kraken.com** : profil → **Documents** → **Exports** → **Create export** → "
+              "type **Ledgers**, toutes les dates, format CSV. Téléchargez le fichier ZIP, "
+              "décompressez-le (clic droit → Extraire tout), puis déposez ici le fichier "
+              "`ledgers.csv`.",
+    "SwissBorg": "Dans l'**application SwissBorg** : profil → **Documents** (ou « Relevés ») → "
+                 "**Relevé de compte** (Account statement) → toute la période, format **Excel**. "
+                 "Le fichier arrive par e-mail : enregistrez-le, puis déposez-le ici.",
+}
+
+
+def _afficher_plan(plan, compte):
+    st.subheader("Aperçu avant importation")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Opérations à importer", len(plan.operations))
+    c2.metric("Déjà importées", plan.deja_importees)
+    c3.metric("À saisir à la main", len(plan.a_completer))
+    c4.metric("Transferts à vérifier", len(plan.transferts))
+    if plan.avant_debut:
+        st.caption(f"{plan.avant_debut} mouvement(s) antérieur(s) à la date de début ont été "
+                   "laissés de côté.")
+    if plan.operations:
+        libelles = {"euros": "contre euros", "crypto": "échange crypto"}
+        st.dataframe(pd.DataFrame([{
+            "Date": pd.to_datetime(o.date).strftime("%d/%m/%Y"), "Actif": o.symbole,
+            "Type": o.type_op + (f" ({libelles.get(o.nature, db.NATURES_REVENU.get(o.nature, o.nature))})"
+                                 if o.nature else ""),
+            "Quantité": qte(o.quantite),
+            "Montant": ("≈ " if o.estimee else "") + eur(o.montant_eur),
+            "Frais": eur(o.frais_eur), "Détail": o.note} for o in plan.operations]),
+            hide_index=True, width="stretch", height=min(400, 38 + 35 * len(plan.operations)))
+        if any(o.estimee for o in plan.operations):
+            st.caption("≈ : valeur en euros estimée avec le cours du jour (CoinGecko ou cours "
+                       "déduit de vos autres échanges du même jour).")
+        if plan.nouveaux_actifs:
+            st.info("Actifs qui seront créés dans « " + compte["nom"] + " » : "
+                    + ", ".join(plan.nouveaux_actifs) + ". Pensez ensuite à les analyser dans "
+                    "« Conformité charia ».")
+    if plan.a_completer:
+        with st.expander(f"⚠️ {len(plan.a_completer)} mouvement(s) à saisir à la main"):
+            st.write("L'application n'a pas pu les convertir. Saisissez-les dans « Opérations » "
+                     "si nécessaire :")
+            for d, texte in plan.a_completer[:200]:
+                st.write(f"• {pd.to_datetime(d).strftime('%d/%m/%Y')} — {texte}")
+    if plan.transferts:
+        with st.expander(f"🔁 {len(plan.transferts)} transfert(s) de crypto à vérifier"):
+            st.markdown(
+                "Ce sont des cryptos **reçues sur** ou **envoyées depuis** ce compte. Elles ne "
+                "sont pas importées automatiquement, car l'application ne sait pas d'où elles "
+                "viennent :\n"
+                "- **entre deux de vos comptes** (ex. SwissBorg → Kraken) : enregistrez une "
+                "« vente » (échange crypto) sur le compte de départ et un « achat » (échange "
+                "crypto) sur le compte d'arrivée, du même montant (votre prix de revient). "
+                "Ce n'est pas imposable ;\n"
+                "- **achetées ailleurs** : enregistrez un « achat » avec votre prix d'achat "
+                "d'origine ;\n"
+                "- **reçues gratuitement** (airdrop) : enregistrez un « revenu » (nature « autre »).\n\n"
+                "Ils ne seront plus signalés après cette importation.")
+            st.dataframe(pd.DataFrame([{
+                "Date": pd.to_datetime(t.date).strftime("%d/%m/%Y"),
+                "Sens": "Reçu" if t.genre == "depot" else "Envoyé",
+                "Crypto": (t.recu or t.donne)[0], "Quantité": qte((t.recu or t.donne)[1]),
+                "Détail": t.detail} for t in plan.transferts]), hide_index=True, width="stretch")
+    if plan.operations or plan.transferts:
+        if st.button(f"✅ Importer {len(plan.operations)} opération(s)", type="primary"):
+            n = synchro.executer(conn, plan)
+            charia.recalculer_tout(conn)
+            st.session_state.pop("synchro_plan", None)
+            st.session_state["synchro_message"] = f"{n} opération(s) importée(s) dans « {compte['nom']} »."
+            st.rerun()
+    else:
+        st.success("Tout est déjà à jour : rien de nouveau à importer.")
+
+
+def _afficher_soldes(lignes):
+    st.subheader("Vérification des soldes")
+    if not lignes:
+        st.write("Aucune crypto sur ce compte.")
+        return
+    st.dataframe(pd.DataFrame([{
+        "": "✅" if l["ok"] else "⚠️", "Crypto": l["symbole"],
+        "Selon la plateforme": qte(l["plateforme"]), "Selon l'application": qte(l["application"]),
+        "Écart": qte(l["ecart"])} for l in lignes]), hide_index=True, width="stretch")
+    if all(l["ok"] for l in lignes):
+        st.success("Les quantités correspondent à celles de la plateforme.")
+    else:
+        st.warning("Un écart vient en général d'un transfert ou d'une opération saisie à la main "
+                   "en double. Vérifiez les opérations de cette crypto.")
+
+
+def page_synchronisation():
+    st.title("Synchronisation")
+    st.markdown("Récupérez automatiquement vos opérations **Kraken**, **OKX** et **SwissBorg**. "
+                "Les clés utilisées sont **en lecture seule** : l'application peut lire votre "
+                "historique, jamais trader ni retirer. **Rien n'est enregistré avant votre "
+                "confirmation**, et une opération n'est jamais importée deux fois.")
+    if "synchro_message" in st.session_state:
+        st.success(st.session_state.pop("synchro_message"))
+    comptes = [c for c in db.lister_comptes(conn)
+               if c["plateforme"] in PLATEFORMES_SYNCHRO and c["type"] == "Crypto"]
+    if not comptes:
+        st.info("Créez d'abord un compte de plateforme Kraken, OKX ou SwissBorg (enveloppe Crypto) "
+                "dans « Comptes et actifs ».")
+        return
+    par_id = {c["id"]: c for c in comptes}
+    cid = st.selectbox("Compte", list(par_id), format_func=lambda i: (
+        f"{par_id[i]['nom']} ({par_id[i]['plateforme']})"), key="synchro_compte")
+    compte = par_id[cid]
+    plateforme = compte["plateforme"]
+    derniere = db.lire_meta(conn, f"synchro:{cid}")
+    st.caption("Dernière synchronisation : " + (
+        pd.to_datetime(derniere).strftime("%d/%m/%Y à %H:%M") if derniere else "jamais"))
+
+    with st.expander("Options"):
+        depuis = st.date_input(
+            "Importer seulement à partir du", value=None, format="DD/MM/YYYY",
+            key=f"synchro_depuis_{cid}",
+            help="Utile si vous avez déjà saisi à la main vos anciennes opérations : choisissez "
+                 "le lendemain de la dernière opération saisie, pour éviter les doublons.")
+        nature = st.radio(
+            "Les rendements « Earn » / « Smart Yield » sont des :", list(synchro.NATURES_RENDEMENT),
+            format_func=synchro.NATURES_RENDEMENT.get, horizontal=True, key=f"synchro_nature_{cid}",
+            help="Détermine la purification : un intérêt est purifié à 100 %. Les récompenses "
+                 "de staking Kraken sont toujours classées « staking ».")
+    depuis_iso = depuis.isoformat() if depuis else None
+
+    methodes = PLATEFORMES_SYNCHRO[plateforme]
+    methode = st.radio("Méthode", methodes, horizontal=True, key=f"synchro_methode_{cid}") \
+        if len(methodes) > 1 else methodes[0]
+
+    mouvements, soldes = None, None
+    if methode.startswith("Connexion API"):
+        cle = cles.lire(conn, cid)
+        if not cle:
+            st.subheader("1. Créer une clé API en lecture seule")
+            st.markdown(GUIDE_CLE[plateforme])
+            st.subheader("2. L'enregistrer ici")
+            with st.form(f"cle_{cid}"):
+                cle_api = st.text_input("Clé (API Key)")
+                secret = st.text_input("Secret (Private Key / Secret Key)", type="password")
+                if plateforme == "OKX":
+                    phrase = st.text_input("Phrase secrète (Passphrase)", type="password")
+                    domaine = st.radio("Votre compte OKX", list(synchro.DOMAINES_OKX),
+                                       format_func=synchro.DOMAINES_OKX.get)
+                if st.form_submit_button("Enregistrer la clé", type="primary"):
+                    if not cle_api.strip() or not secret.strip() or \
+                            (plateforme == "OKX" and not phrase.strip()):
+                        st.error("Renseignez tous les champs.")
+                    else:
+                        donnees = {"cle": cle_api.strip(), "secret": secret.strip()}
+                        if plateforme == "OKX":
+                            donnees.update(phrase=phrase.strip(), domaine=domaine)
+                        ou = cles.enregistrer(conn, cid, donnees)
+                        st.session_state["synchro_message"] = f"Clé enregistrée dans {ou}."
+                        st.rerun()
+            st.caption(f"La clé sera rangée dans {cles.emplacement()}. Elle ne quitte jamais "
+                       "votre ordinateur, sauf pour interroger la plateforme.")
+            return
+        client = (synchro.ClientKraken(cle["cle"], cle["secret"]) if plateforme == "Kraken" else
+                  synchro.ClientOKX(cle["cle"], cle["secret"], cle["phrase"],
+                                    cle.get("domaine", "https://eea.okx.com")))
+        st.caption(f"🔑 Clé enregistrée ({cle['cle'][:6]}…) dans {cles.emplacement()}.")
+        b1, b2, b3 = st.columns(3)
+        recuperer = b1.button("🔄 Récupérer l'historique", type="primary")
+        verifier = b2.button("⚖️ Vérifier les soldes")
+        if b3.button("🗑️ Supprimer la clé"):
+            cles.supprimer(conn, cid)
+            st.session_state.pop("synchro_plan", None)
+            st.rerun()
+        try:
+            if recuperer:
+                barre = st.progress(0.0, text=f"Lecture de l'historique {plateforme}…")
+
+                def avancer(fait, total):
+                    barre.progress(min(fait / total, 1.0) if total else 1.0,
+                                   text=f"Lecture de l'historique {plateforme}… ({fait}/{total})")
+                if plateforme == "Kraken":
+                    mouvements = synchro.mouvements_kraken(client.ledger(avancer))
+                else:
+                    mouvements = synchro.mouvements_okx(client.historique(avancer), nature)
+                barre.empty()
+            if verifier:
+                with st.spinner("Lecture des soldes…"):
+                    soldes = client.soldes()
+        except synchro.ErreurSynchro as e:
+            st.error(str(e))
+    else:
+        st.markdown(GUIDE_FICHIER[plateforme])
+        types = ["csv"] if plateforme == "Kraken" else ["xlsx", "xls", "csv"]
+        fichier = st.file_uploader("Fichier d'export", type=types, key=f"synchro_fichier_{cid}")
+        if fichier is not None and st.button("Analyser le fichier", type="primary"):
+            try:
+                if plateforme == "Kraken":
+                    mouvements = synchro.mouvements_kraken(synchro.lire_csv_kraken(fichier.getvalue()))
+                else:
+                    mouvements = synchro.mouvements_swissborg(
+                        synchro.lire_export_swissborg(fichier.getvalue(), fichier.name), nature)
+            except synchro.ErreurSynchro as e:
+                st.error(str(e))
+            except Exception as e:
+                st.error(f"Fichier illisible ({e.__class__.__name__}). Vérifiez qu'il s'agit bien "
+                         "de l'export demandé.")
+
+    if mouvements is not None:
+        with st.spinner("Préparation : recherche des cours en euros manquants…"):
+            valorisateur = synchro.Valorisateur(conn, cid)
+            plan = synchro.planifier(conn, cid, mouvements, valorisateur, depuis_iso)
+        if valorisateur.erreur:
+            st.warning(valorisateur.erreur)
+        st.session_state["synchro_plan"] = (cid, plan)
+    if soldes is not None:
+        _afficher_soldes(synchro.comparer_soldes(conn, cid, soldes))
+
+    enregistre = st.session_state.get("synchro_plan")
+    if enregistre and enregistre[0] == cid:
+        _afficher_plan(enregistre[1], compte)
 
 
 # --- Page : paramètres ---------------------------------------------------------
@@ -1119,6 +1371,7 @@ PAGES = {
     "Conformité charia": page_conformite,
     "Purification": page_purification,
     "Impôts": page_impots,
+    "Synchronisation": page_synchronisation,
     "Import CSV": page_import,
     "Paramètres": page_parametres,
 }
