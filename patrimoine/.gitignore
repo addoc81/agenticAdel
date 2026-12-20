@@ -1,0 +1,7 @@
+# Vos données personnelles : jamais envoyées sur GitHub
+donnees/
+*.db
+# Environnement Python local
+.venv/
+__pycache__/
+.pytest_cache/

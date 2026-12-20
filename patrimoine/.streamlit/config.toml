@@ -1,0 +1,9 @@
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+# L'application n'est accessible que depuis votre propre ordinateur.
+address = "localhost"
