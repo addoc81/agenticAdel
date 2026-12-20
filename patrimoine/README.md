@@ -5,6 +5,8 @@ PEA et compte-titres (Fortuneo, BoursoBank, Trade Republic…), prix de revient,
 répartition, **moteur de règles de finance islamique**, **calcul de la purification**,
 **suivi des enveloppes fiscales**, **aide au calcul des impôts** et **synchronisation
 automatique** de Kraken, OKX et SwissBorg.
+Plus un espace séparé pour votre activité **EVC Academy** : paiements Stripe, livre des
+recettes, déclarations URSSAF et impôts.
 
 **Vos données restent sur votre ordinateur.** Elles sont dans un seul fichier
 (`donnees/patrimoine.db`) qui n'est jamais envoyé sur Internet ni sur GitHub.
@@ -255,7 +257,36 @@ l'application.
 
 ---
 
-## 9. Sauvegarde
+## 9. EVC Academy : paiements, URSSAF et impôts (nouveau)
+
+Menu « 🎓 EVC Academy ». Ces chiffres sont **séparés** de votre patrimoine personnel.
+Réglages par défaut : **micro-entreprise**, activité libérale (BNC). Tout est modifiable
+dans l'onglet « Réglages » (catégorie BIC, déclaration mensuelle, ACRE, versement
+libératoire, taux et seuils).
+
+| Onglet | Contenu |
+|---|---|
+| **Tableau de bord** | Chiffre d'affaires, ventes, frais Stripe, remboursements, dépenses, chiffre d'affaires par mois, clients par zone (France / UE / hors UE), seuils de TVA et de la micro-entreprise |
+| **Stripe** | Récupération automatique des paiements avec une **clé restreinte en lecture seule** (guide pas à pas dans l'application), ou import d'un export CSV. Une **clé de test** (`rk_test_`) permet d'essayer avant le lancement ; ses données sont effaçables d'un clic |
+| **Livre des recettes** | Le registre **obligatoire** des micro-entrepreneurs, tenu automatiquement, téléchargeable pour Excel |
+| **Saisie manuelle** | Paiements hors Stripe (virement…) et dépenses (hébergement, outils IA, publicité…) |
+| **URSSAF et impôts** | Chaque période à déclarer, avec sa date limite, le chiffre d'affaires et les cotisations estimées ; l'impôt sur le revenu (abattement, case de la déclaration, comparaison avec le versement libératoire) |
+| **Avant de démarrer** | La liste des démarches : autorisation de cumul (agent public), création, compte bancaire, mentions légales… |
+
+**Ce qui compte comme chiffre d'affaires** : les ventes encaissées (montant payé par le
+client, **avant** les frais Stripe), moins les remboursements et les litiges perdus. Les
+virements Stripe → banque ne sont **pas** du chiffre d'affaires : c'est votre propre argent
+qui change de compte.
+
+**La banque** : quelle que soit la banque en ligne choisie, rien à changer ici. Stripe y
+vire l'argent, et l'onglet « Tableau de bord » affiche le total viré, pour vérifier.
+
+> ⚠️ Aide au suivi, pas une comptabilité certifiée ni un conseil fiscal. Les taux par défaut
+> sont ceux connus pour 2026 : vérifiez-les sur autoentrepreneur.urssaf.fr.
+
+---
+
+## 10. Sauvegarde
 
 Tout est dans `donnees/patrimoine.db`. Une fois par mois : menu « Paramètres » →
 « Télécharger une copie de sauvegarde », et rangez la copie sur une clé USB ou un disque externe.
@@ -270,7 +301,7 @@ Tout est dans `donnees/patrimoine.db`. Une fois par mois : menu « Paramètres �
 
 ---
 
-## 10. Prochaines versions
+## 11. Prochaines versions
 
 - ~~**V2** — Moteur de règles de finance islamique et purification~~ ✅
 - ~~**V3** — Enveloppes : plusieurs contrats Linxea, PEA, CTO, cours des actions et ETF~~ ✅

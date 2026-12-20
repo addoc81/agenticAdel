@@ -12,7 +12,7 @@ import streamlit as st
 
 import time
 
-from core import calculs, charia, cles, db, demo, fiscal, importer, prix, synchro
+from core import calculs, charia, cles, db, demo, entreprise, fiscal, importer, prix, synchro
 
 st.set_page_config(page_title="Mon Patrimoine", page_icon="📊", layout="wide")
 
@@ -79,11 +79,12 @@ def camembert(donnees: dict, titre: str, couleurs=None):
 # --- Barre latérale ------------------------------------------------------------
 
 st.sidebar.title("📊 Mon Patrimoine")
+NOM_ENTREPRISE = "🎓 " + entreprise.lire_params(conn)["nom"]
 page = st.sidebar.radio(
     "Menu",
     ["Tableau de bord", "Mes enveloppes", "Comptes et actifs", "Opérations",
      "Valorisations assurance-vie", "Conformité charia", "Purification", "Impôts",
-     "Synchronisation", "Import CSV", "Paramètres"],
+     "Synchronisation", "Import CSV", NOM_ENTREPRISE, "Paramètres"],
 )
 st.sidebar.caption("Vos données restent sur votre ordinateur "
                    f"(fichier `{db.CHEMIN_DB.name}` dans le dossier `donnees`).")
@@ -1325,6 +1326,340 @@ def page_synchronisation():
         _afficher_plan(enregistre[1], compte)
 
 
+# --- Page : entreprise (EVC Academy) ------------------------------------------
+
+GUIDE_STRIPE = """
+Une **clé restreinte** (« restricted key ») ne donne accès qu'à ce que vous choisissez : ici,
+la **lecture** de vos paiements. Elle ne permet ni de rembourser, ni de virer de l'argent.
+
+1. Connectez-vous sur **dashboard.stripe.com**.
+2. **Développeurs** (en bas à gauche, ou en haut à droite) → **Clés API** →
+   **Créer une clé restreinte**.
+3. Choisissez « Créer une clé pour votre propre usage », nom : `Mon Patrimoine`.
+4. Laissez **tout sur « Aucun »**, sauf ces 4 lignes, à mettre sur **« Lecture »** :
+   - **Balance** (Solde) ;
+   - **Charges** (Paiements / Charges et remboursements) ;
+   - **Disputes** (Litiges) ;
+   - **Payouts** (Virements).
+5. Cliquez sur **Créer la clé**, puis copiez-la : elle commence par **`rk_live_`**.
+
+💡 **Avant le lancement**, vous pouvez faire tout cela en **mode test** (bouton « Mode test »
+en haut du tableau de bord Stripe) : la clé commence alors par `rk_test_`, et vos paiements
+de test sont rangés à part, effaçables d'un clic.
+"""
+
+CHECKLIST_DEMARRAGE = """
+1. **Autorisation de cumul d'activités** — en tant qu'agent public (CHU), une activité
+   accessoire comme l'enseignement ou la formation est en principe possible, mais **elle doit
+   être autorisée par votre employeur avant de commencer**. Demandez-la par écrit à la
+   direction des affaires médicales.
+2. **Créer la micro-entreprise** sur **formalites.entreprise.gouv.fr** (gratuit). Activité
+   à décrire : formation / préparation aux examens en ligne. Demandez au moment de la
+   création si votre activité relève des **BNC** (libérale) ou des **BIC** : cela change les
+   taux. Pensez à demander l'**ACRE** si vous y avez droit.
+3. **Compte bancaire dédié** : obligatoire si le chiffre d'affaires dépasse 10 000 € deux
+   années de suite, mais conseillé dès le départ. Un second compte à votre nom dans une
+   banque en ligne suffit pour une micro-entreprise ; un compte « pro » n'est pas obligatoire.
+4. **Stripe** : relier ce compte bancaire pour les virements.
+5. **Mentions légales** : sur le site et les factures, « TVA non applicable, art. 293 B du
+   CGI » tant que vous êtes en franchise de TVA ; conditions générales de vente ; droit de
+   rétractation.
+6. **Livre des recettes** : obligatoire, il est tenu ici automatiquement (onglet dédié).
+7. **Assurance responsabilité civile professionnelle** : recommandée pour une activité de
+   formation.
+"""
+
+
+def page_entreprise():
+    params = entreprise.lire_params(conn)
+    st.title(f"🎓 {params['nom']}")
+    st.caption("Suivi des paiements, livre des recettes, URSSAF et impôts de votre activité. "
+               "Ces chiffres sont **séparés** de votre patrimoine personnel. Aide au suivi, pas "
+               "une comptabilité certifiée ni un conseil fiscal.")
+    if "entreprise_message" in st.session_state:
+        st.success(st.session_state.pop("entreprise_message"))
+    annee = st.selectbox("Année", entreprise.annees(conn), key="entreprise_annee")
+    onglets = st.tabs(["Tableau de bord", "Stripe", "Livre des recettes", "Saisie manuelle",
+                       "URSSAF et impôts", "Réglages", "Avant de démarrer"])
+
+    with onglets[0]:
+        s = entreprise.synthese(conn, annee)
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Chiffre d'affaires", eur(s["chiffre_affaires_eur"]),
+                  help="Ventes encaissées − remboursements − litiges perdus. C'est ce montant "
+                       "qui se déclare (frais Stripe NON déduits).")
+        c2.metric("Ventes", s["ventes"])
+        c3.metric("Frais Stripe", eur(s["frais_stripe_eur"]))
+        c4.metric("Net encaissé", eur(s["net_encaisse_eur"]),
+                  help="Chiffre d'affaires − frais Stripe.")
+        c5, c6, c7, c8 = st.columns(4)
+        c5.metric("Remboursements", eur(s["remboursements_eur"]))
+        c6.metric("Litiges", eur(s["litiges_eur"]))
+        c7.metric("Dépenses", eur(s["depenses_eur"]),
+                  help="En micro-entreprise, les dépenses ne se déduisent pas : l'abattement "
+                       "forfaitaire les remplace. Les suivre reste utile pour connaître votre "
+                       "vrai bénéfice.")
+        c8.metric("Viré vers la banque", eur(s["vire_banque_eur"]))
+        mois = ["Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin", "Juil.", "Août", "Sept.", "Oct.",
+                "Nov.", "Déc."]
+        fig = px.bar(pd.DataFrame({"Mois": mois, "Chiffre d'affaires": list(s["par_mois"].values())}),
+                     x="Mois", y="Chiffre d'affaires", title=f"Chiffre d'affaires par mois ({annee})")
+        fig.update_traces(hovertemplate="%{x} : %{y:,.2f} €", marker_color="#2E7D6B")
+        fig.update_layout(height=330, margin=dict(t=50, b=10, l=10, r=10), yaxis_title="€")
+        st.plotly_chart(fig, width="stretch")
+        g1, g2 = st.columns(2)
+        with g1:
+            camembert({k: v for k, v in s["par_zone"].items() if v > 0}, "Clients par zone")
+        with g2:
+            se = entreprise.seuils(conn, annee, params)
+            st.markdown("**Seuils de l'année**")
+            st.progress(min(max(se["chiffre_affaires_eur"], 0) / se["seuil_tva"], 1.0),
+                        text=f"Franchise de TVA : {eur(se['chiffre_affaires_eur'], 0)} sur "
+                             f"{eur(se['seuil_tva'], 0)}")
+            st.progress(min(max(se["chiffre_affaires_eur"], 0) / se["seuil_ca"], 1.0),
+                        text=f"Plafond de la micro-entreprise : {eur(se['chiffre_affaires_eur'], 0)}"
+                             f" sur {eur(se['seuil_ca'], 0)}")
+            st.progress(min(max(se["ventes_ue_eur"], 0) / 10_000, 1.0),
+                        text=f"Ventes à des particuliers de l'UE hors France : "
+                             f"{eur(se['ventes_ue_eur'], 0)} sur 10 000 €")
+            if se["alerte_tva"]:
+                st.warning("Vous approchez du seuil de franchise de TVA : au-delà, il faudra "
+                           "facturer la TVA. Parlez-en à un expert-comptable.")
+            if se["alerte_ue"]:
+                st.warning("Ventes en ligne à des particuliers de l'UE proches de 10 000 € : "
+                           "au-delà, la TVA du pays du client peut s'appliquer (guichet OSS).")
+            if se["alerte_ca"]:
+                st.warning("Vous approchez du plafond de la micro-entreprise.")
+            st.caption("Clients hors Union européenne (Maghreb, Afrique, Moyen-Orient…) : la TVA "
+                       "française ne s'applique en principe pas aux services en ligne vendus à "
+                       "des particuliers hors UE.")
+
+    with onglets[1]:
+        cle = cles.lire(conn, "stripe")
+        derniere = db.lire_meta(conn, "synchro:stripe") or db.lire_meta(conn, "synchro:stripe_test")
+        st.caption("Dernière récupération : " + (
+            pd.to_datetime(derniere).strftime("%d/%m/%Y à %H:%M") if derniere else "jamais"))
+        if not cle:
+            st.subheader("1. Créer une clé Stripe en lecture seule")
+            st.markdown(GUIDE_STRIPE)
+            st.subheader("2. L'enregistrer ici")
+            with st.form("cle_stripe"):
+                saisie = st.text_input("Clé restreinte (rk_live_… ou rk_test_…)", type="password")
+                if st.form_submit_button("Enregistrer la clé", type="primary"):
+                    try:
+                        entreprise.ClientStripe(saisie)          # vérifie le format
+                        ou = cles.enregistrer(conn, "stripe", {"cle": saisie.strip()})
+                        st.session_state["entreprise_message"] = f"Clé enregistrée dans {ou}."
+                        st.rerun()
+                    except entreprise.ErreurStripe as e:
+                        st.error(str(e))
+        else:
+            test = entreprise.mode_test(cle["cle"])
+            source = "stripe_test" if test else "stripe"
+            if test:
+                st.info("🧪 **Clé de test** : les paiements récupérés sont ceux du mode test de "
+                        "Stripe. Ils sont rangés à part et peuvent être effacés d'un clic.")
+            st.caption(f"🔑 Clé enregistrée ({cle['cle'][:12]}…) dans {cles.emplacement()}.")
+            b1, b2, b3 = st.columns(3)
+            if b1.button("🔄 Récupérer les paiements", type="primary"):
+                try:
+                    zone_texte = st.empty()
+                    client = entreprise.ClientStripe(cle["cle"])
+                    transactions = client.transactions(
+                        progression=lambda n: zone_texte.caption(f"{n} mouvement(s) lus…"))
+                    nouveaux, deja = entreprise.importer(conn, entreprise.convertir_stripe(transactions),
+                                                         source)
+                    st.session_state["entreprise_message"] = (
+                        f"{nouveaux} nouveau(x) mouvement(s) importé(s), {deja} déjà présent(s).")
+                    st.rerun()
+                except entreprise.ErreurStripe as e:
+                    st.error(str(e))
+            if test and b2.button("🧹 Effacer les paiements de test"):
+                n = entreprise.effacer_source(conn, "stripe_test")
+                st.session_state["entreprise_message"] = f"{n} mouvement(s) de test effacé(s)."
+                st.rerun()
+            if b3.button("🗑️ Supprimer la clé"):
+                cles.supprimer(conn, "stripe")
+                st.rerun()
+        with st.expander("Sans clé : importer un export CSV de Stripe"):
+            st.markdown("Sur Stripe : **Solde** (Balances) → **Exporter** (les transactions du "
+                        "solde), format CSV, colonnes par défaut. Déposez le fichier ici.")
+            fichier = st.file_uploader("Export Stripe (CSV)", type=["csv"], key="stripe_csv")
+            if fichier is not None and st.button("Importer le fichier"):
+                try:
+                    nouveaux, deja = entreprise.importer(
+                        conn, entreprise.lire_csv_stripe(fichier.getvalue()), "stripe")
+                    st.session_state["entreprise_message"] = (
+                        f"{nouveaux} nouveau(x) mouvement(s) importé(s), {deja} déjà présent(s).")
+                    st.rerun()
+                except entreprise.ErreurStripe as e:
+                    st.error(str(e))
+            st.caption("L'export CSV ne contient pas toujours le nom ni le pays des clients : "
+                       "la connexion par clé est plus complète.")
+
+    with onglets[2]:
+        st.markdown("Le **livre des recettes** est **obligatoire** pour un micro-entrepreneur : "
+                    "la liste, dans l'ordre, de toutes les sommes encaissées, avec le client et "
+                    "le mode de paiement. Le voici, tenu automatiquement. Téléchargez-le chaque "
+                    "année et conservez-le (10 ans conseillés).")
+        livre = entreprise.livre_des_recettes(conn, annee)
+        if livre:
+            df = pd.DataFrame(livre)
+            st.dataframe(df.assign(**{"Montant (€)": df["Montant (€)"].map(eur)}),
+                         hide_index=True, width="stretch")
+            st.write(f"**Total {annee} : {eur(sum(l['Montant (€)'] for l in livre))}**")
+            st.download_button("⬇️ Télécharger (Excel / CSV)", entreprise.export_csv(livre),
+                               f"livre_des_recettes_{annee}.csv", "text/csv")
+        else:
+            st.info("Aucune recette pour cette année.")
+
+    with onglets[3]:
+        st.markdown("Pour ce qui ne passe pas par Stripe : un paiement par virement, une "
+                    "dépense (hébergement, outils IA, publicité…).")
+        with st.form("mouvement_manuel", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            type_mvt = c1.selectbox("Type", ["vente", "remboursement", "depense"],
+                                    format_func=entreprise.TYPES.get)
+            jour = c2.date_input("Date", value=date.today(), format="DD/MM/YYYY")
+            montant = c3.number_input("Montant (€)", min_value=0.0, step=1.0, format="%.2f")
+            c4, c5, c6 = st.columns(3)
+            client = c4.text_input("Client (vente) ou fournisseur (dépense)")
+            mode = c5.selectbox("Mode de paiement", entreprise.MODES_PAIEMENT, index=1)
+            categorie = c6.selectbox("Catégorie (dépense)", entreprise.CATEGORIES_DEPENSES)
+            description = st.text_input("Description", placeholder="ex. Coaching oral 1 h")
+            if st.form_submit_button("Ajouter", type="primary"):
+                try:
+                    entreprise.ajouter_mouvement(
+                        conn, jour.isoformat(), type_mvt, montant, client=client,
+                        description=description, mode_paiement=mode,
+                        categorie=categorie if type_mvt == "depense" else None)
+                    st.session_state["entreprise_message"] = "Mouvement ajouté."
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+        mvts = entreprise.lister_mouvements(conn, annee)
+        if mvts:
+            st.subheader(f"Tous les mouvements de {annee}")
+            st.dataframe(pd.DataFrame([{
+                "Date": entreprise.pd_date(m["date"]), "Type": entreprise.TYPES[m["type"]],
+                "Montant": eur(m["montant_eur"]), "Frais Stripe": eur(m["frais_eur"]),
+                "Client": m["client"] or "", "Pays": m["pays"] or "",
+                "Description": m["description"] or m["categorie"] or "",
+                "Origine": {"stripe": "Stripe", "stripe_test": "Stripe (test)", "manuel": "Saisie",
+                            "demo": "Exemple"}.get(m["source"], m["source"])}
+                for m in reversed(mvts)]), hide_index=True, width="stretch", height=350)
+            manuels = {m["id"]: m for m in mvts if m["source"] == "manuel"}
+            if manuels:
+                with st.expander("Supprimer une saisie manuelle"):
+                    mid = st.selectbox("Saisie", list(manuels), format_func=lambda i: (
+                        f"{entreprise.pd_date(manuels[i]['date'])} — "
+                        f"{entreprise.TYPES[manuels[i]['type']]} — {eur(manuels[i]['montant_eur'])}"
+                        f" — {manuels[i]['client'] or manuels[i]['description'] or ''}"))
+                    if st.button("Supprimer"):
+                        entreprise.supprimer_mouvement(conn, mid)
+                        st.rerun()
+
+    with onglets[4]:
+        st.info(entreprise.AVERTISSEMENT)
+        st.subheader("Déclarations URSSAF")
+        st.markdown(
+            f"Déclaration **{params['periodicite']}** du chiffre d'affaires sur "
+            "**autoentrepreneur.urssaf.fr**, même s'il est nul. Les cotisations sont prélevées "
+            "à ce moment-là. La **première** déclaration peut couvrir une période plus longue "
+            "(du début d'activité à la fin du trimestre suivant) : suivez le courrier de l'URSSAF.")
+        periodes = entreprise.periodes_urssaf(conn, annee, params)
+        if periodes:
+            st.dataframe(pd.DataFrame([{
+                "Période": p["periode"], "À déclarer avant le": p["echeance"].strftime("%d/%m/%Y"),
+                "Chiffre d'affaires": eur(p["chiffre_affaires_eur"]),
+                "Cotisations": eur(p["cotisations_eur"]) + (" (ACRE)" if p["acre"] else ""),
+                "Formation pro.": eur(p["cfp_eur"]),
+                "Impôt (versement libératoire)": eur(p["versement_liberatoire_eur"]),
+                "Total à payer": eur(p["total_eur"]),
+                "État": {"à venir": "⏳ à venir", "à déclarer": "🔴 à déclarer",
+                         "date passée": "✔️ date passée"}[p["statut"]]}
+                for p in periodes]), hide_index=True, width="stretch")
+            total = sum(p["total_eur"] for p in periodes)
+            st.write(f"**Total estimé {annee} : {eur(total)}** — gardez cette somme de côté au "
+                     "fil des ventes.")
+        else:
+            st.info("Aucune période pour cette année (avant le début d'activité).")
+
+        st.subheader("Impôt sur le revenu")
+        tmi = fiscal.lire_params(conn)["tmi"]
+        r = entreprise.impot(conn, annee, tmi, params)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Chiffre d'affaires de l'année", eur(r["chiffre_affaires_eur"]))
+        c2.metric(f"Abattement forfaitaire ({params['abattement']:.0f} %)", eur(r["abattement_eur"]))
+        c3.metric("Revenu imposable", eur(r["imposable_eur"]))
+        st.markdown(
+            f"À la déclaration de revenus (printemps {annee + 1}), formulaire **2042-C-PRO**, "
+            f"case **{r['case']}** (à vérifier sur le formulaire de l'année) : le chiffre "
+            "d'affaires brut, **pas** le bénéfice ; l'abattement est appliqué par les impôts.")
+        if params["versement_liberatoire"]:
+            st.write(f"Avec le versement libératoire, l'impôt est déjà payé avec les cotisations : "
+                     f"**{eur(r['versement_liberatoire_eur'])}** sur l'année.")
+        else:
+            st.write(f"Estimation avec votre tranche à {tmi} % (réglable dans Impôts → Mes "
+                     f"paramètres) : **{eur(r['impot_bareme_eur'])}** d'impôt en plus.")
+        st.caption(
+            f"Comparaison : le versement libératoire coûterait {eur(r['versement_liberatoire_eur'])}"
+            f" contre {eur(r['impot_bareme_eur'])} au barème. Il n'est accessible que si le "
+            "revenu fiscal de référence du foyer d'il y a 2 ans reste sous un plafond (environ "
+            "28 800 € par part) : avec un salaire de médecin, ce n'est souvent pas le cas.")
+
+    with onglets[5]:
+        st.info(entreprise.AVERTISSEMENT)
+        with st.form("params_entreprise"):
+            c1, c2 = st.columns(2)
+            nom = c1.text_input("Nom de l'activité", value=params["nom"])
+            debut = c2.date_input("Date de début d'activité", format="DD/MM/YYYY",
+                                  value=date.fromisoformat(params["date_debut"])
+                                  if params["date_debut"] else None)
+            c3, c4 = st.columns(2)
+            regime = c3.radio("Catégorie", ["BNC", "BIC"], horizontal=True,
+                              index=["BNC", "BIC"].index(params["regime"]),
+                              format_func={"BNC": "BNC (libérale)", "BIC": "BIC (services)"}.get,
+                              help="Indiquée sur votre attestation d'immatriculation / par l'URSSAF.")
+            periodicite = c4.radio("Déclaration URSSAF", ["trimestrielle", "mensuelle"],
+                                   index=["trimestrielle", "mensuelle"].index(params["periodicite"]),
+                                   horizontal=True)
+            c5, c6, c7, c8 = st.columns(4)
+            taux = c5.number_input("Cotisations (%)", 0.0, 100.0, float(params["taux_cotisations"]))
+            cfp = c6.number_input("Formation pro. (%)", 0.0, 100.0, float(params["taux_cfp"]))
+            taux_vl = c7.number_input("Versement libératoire (%)", 0.0, 100.0, float(params["taux_vl"]))
+            abatt = c8.number_input("Abattement fiscal (%)", 0.0, 100.0, float(params["abattement"]))
+            c9, c10, c11 = st.columns(3)
+            vl = c9.checkbox("J'ai opté pour le versement libératoire", value=params["versement_liberatoire"])
+            acre = c10.checkbox("Je bénéficie de l'ACRE", value=params["acre"])
+            red = c11.number_input("Réduction ACRE (%)", 0.0, 100.0, float(params["reduction_acre"]))
+            c12, c13 = st.columns(2)
+            seuil_ca = c12.number_input("Plafond micro-entreprise (€)", 0.0, value=float(params["seuil_ca"]),
+                                        step=100.0)
+            seuil_tva = c13.number_input("Seuil de franchise de TVA (€)", 0.0,
+                                         value=float(params["seuil_tva"]), step=100.0)
+            appliquer = st.checkbox("Remplacer les 4 taux par les valeurs par défaut de la "
+                                    "catégorie choisie")
+            if st.form_submit_button("Enregistrer", type="primary"):
+                nouveaux = {**params, "nom": nom.strip() or "EVC Academy",
+                            "date_debut": debut.isoformat() if debut else None, "regime": regime,
+                            "periodicite": periodicite, "taux_cotisations": taux, "taux_cfp": cfp,
+                            "taux_vl": taux_vl, "abattement": abatt, "versement_liberatoire": vl,
+                            "acre": acre, "reduction_acre": red, "seuil_ca": seuil_ca,
+                            "seuil_tva": seuil_tva}
+                if appliquer:
+                    nouveaux.update(entreprise.TAUX_PAR_REGIME[regime])
+                try:
+                    entreprise.enregistrer_params(conn, nouveaux)
+                    st.session_state["entreprise_message"] = "Réglages enregistrés."
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+
+    with onglets[6]:
+        st.markdown(CHECKLIST_DEMARRAGE)
+
+
 # --- Page : paramètres ---------------------------------------------------------
 
 def page_parametres():
@@ -1373,6 +1708,7 @@ PAGES = {
     "Impôts": page_impots,
     "Synchronisation": page_synchronisation,
     "Import CSV": page_import,
+    NOM_ENTREPRISE: page_entreprise,
     "Paramètres": page_parametres,
 }
 PAGES[page]()

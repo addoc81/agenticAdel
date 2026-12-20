@@ -154,6 +154,24 @@ CREATE TABLE IF NOT EXISTS purifications (
     note        TEXT
 );
 
+-- Activité professionnelle (EVC Academy) : paiements Stripe, recettes et dépenses.
+-- montant_eur signé : + entrée d'argent, − sortie. frais_eur : frais Stripe du mouvement.
+CREATE TABLE IF NOT EXISTS entreprise_mouvements (
+    id            INTEGER PRIMARY KEY,
+    source        TEXT NOT NULL,
+    ref           TEXT,
+    date          TEXT NOT NULL,
+    type          TEXT NOT NULL,
+    montant_eur   REAL NOT NULL,
+    frais_eur     REAL NOT NULL DEFAULT 0,
+    client        TEXT,
+    pays          TEXT,
+    description   TEXT,
+    categorie     TEXT,
+    mode_paiement TEXT,
+    UNIQUE (source, ref)
+);
+
 -- Opérations importées depuis une plateforme (évite les doublons lors des synchronisations).
 -- operation_id vide = transfert déjà signalé, à ne plus signaler.
 CREATE TABLE IF NOT EXISTS imports_externes (
@@ -480,7 +498,7 @@ def lire_prix(conn):
 # --- Tout effacer ------------------------------------------------------------
 
 def tout_effacer(conn):
-    for table in ("imports_externes", "cessions_crypto", "prix_historiques", "conformite", "purifications",
+    for table in ("entreprise_mouvements", "imports_externes", "cessions_crypto", "prix_historiques", "conformite", "purifications",
                   "operations", "valorisations", "actifs", "comptes", "prix", "meta"):
         conn.execute(f"DELETE FROM {table}")
     conn.commit()

@@ -132,5 +132,37 @@ def charger_demo(conn, aujourd_hui: date | None = None):
     for cg_id, p in PRIX_EXEMPLE.items():
         db.enregistrer_prix(conn, cg_id, p, "prix d'exemple")
 
+    _demo_entreprise(conn, aujourd_hui)
     db.ecrire_meta(conn, "demo", "1")
     db.ecrire_meta(conn, "demo_prix", "1")
+
+
+def _demo_entreprise(conn, aujourd_hui: date):
+    """Activité fictive d'EVC Academy : ventes Stripe, un remboursement, virements, dépenses."""
+    from . import entreprise
+    debut = aujourd_hui - timedelta(days=200)
+    entreprise.enregistrer_params(conn, {**entreprise.lire_params(conn),
+                                         "date_debut": debut.isoformat()})
+    clients = [("Dr K. Haddad", "DZ"), ("Dr S. Alaoui", "MA"), ("Dr N. Trabelsi", "TN"),
+               ("Dr M. Diallo", "SN"), ("Dr R. Khoury", "LB"), ("Dr L. Martin", "FR"),
+               ("Dr Y. Benali", "BE"), ("Dr A. Mansour", "DZ")]
+    offres = [(49.0, 0.99, "Abonnement 3 mois"), (99.0, 1.64, "Abonnement 6 mois")]
+    n = 0
+    for jours in range(190, 0, -6):
+        nom, pays = clients[n % len(clients)]
+        montant, frais, offre = offres[n % 3 == 0]
+        entreprise.ajouter_mouvement(conn, (aujourd_hui - timedelta(days=jours)).isoformat(),
+                                     "vente", montant, frais, nom, pays, offre,
+                                     mode_paiement="Carte (Stripe)", source="demo", ref=f"v{n}")
+        n += 1
+    entreprise.ajouter_mouvement(conn, (aujourd_hui - timedelta(days=95)).isoformat(),
+                                 "remboursement", -49.0, 0, "Dr S. Alaoui", "MA",
+                                 "Remboursement (rétractation)", source="demo", ref="r1")
+    for k, jours in enumerate(range(180, 0, -30)):
+        entreprise.ajouter_mouvement(conn, (aujourd_hui - timedelta(days=jours)).isoformat(),
+                                     "virement", -250.0, source="demo", ref=f"p{k}")
+        jour = (aujourd_hui - timedelta(days=jours - 2)).isoformat()
+        entreprise.ajouter_mouvement(conn, jour, "depense", 12, description="Hébergement du site",
+                                     categorie="Hébergement et nom de domaine")
+        entreprise.ajouter_mouvement(conn, jour, "depense", 22, description="Abonnement IA",
+                                     categorie="Logiciels et outils IA")
