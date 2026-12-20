@@ -24,8 +24,14 @@ def charger_demo(conn, aujourd_hui: date | None = None):
 
     kraken = db.ajouter_compte(conn, "Kraken", "Kraken", "Crypto")
     swissborg = db.ajouter_compte(conn, "SwissBorg", "SwissBorg", "Crypto")
-    linxea = db.ajouter_compte(conn, "Linxea Vie", "Linxea Vie", "Assurance-vie")
-    courtier = db.ajouter_compte(conn, "Compte-titres (exemple)", "Courtier", "Autre")
+    linxea = db.ajouter_compte(conn, "Linxea Avenir 2 (exemple)", "Linxea Vie", "Assurance-vie",
+                               date_ouverture=il_y_a(9 * 365 + 30))
+    linxea2 = db.ajouter_compte(conn, "Linxea Spirit 2 (exemple)", "Linxea Vie", "Assurance-vie",
+                                date_ouverture=il_y_a(400))
+    courtier = db.ajouter_compte(conn, "Trade Republic (exemple)", "Trade Republic", "CTO",
+                                 date_ouverture=il_y_a(400))
+    pea = db.ajouter_compte(conn, "Fortuneo PEA (exemple)", "Fortuneo", "PEA",
+                            date_ouverture=il_y_a(600))
 
     btc = db.ajouter_actif(conn, kraken, "Bitcoin", "Crypto", "quantite", "BTC",
                            "coingecko", "bitcoin")
@@ -46,9 +52,17 @@ def charger_demo(conn, aujourd_hui: date | None = None):
     fonds_euros = db.ajouter_actif(conn, linxea, "Fonds euros (exemple)", "Fonds euros", "valeur",
                                    note="Exemple : adossé à des obligations (intérêts).")
 
+    hsbc = db.ajouter_actif(conn, linxea2, "UC Islamic Global Equity (exemple)", "Unité de compte",
+                            "valeur")
     action = db.ajouter_actif(conn, courtier, "Exemple Industrie SA", "Action", "quantite", "EXI",
                               "manuel", prix_manuel_eur=52.0,
                               note="Entreprise fictive, pour montrer les filtres AAOIFI.")
+    especes = db.ajouter_actif(conn, courtier, "Espèces (exemple)", "Liquidités", "quantite",
+                               "EUR", "manuel", prix_manuel_eur=1.0,
+                               note="Argent non investi, rémunéré par le courtier.")
+    action_ue = db.ajouter_actif(conn, pea, "Exemple Europe SE", "Action", "quantite", "EXE",
+                                 "manuel", prix_manuel_eur=31.0,
+                                 note="Entreprise européenne fictive (éligible au PEA).")
 
     # Achats crypto : investissement programmé (DCA) sur le Bitcoin
     for i, jours in enumerate([400, 340, 280, 220, 160, 100, 60, 30]):
@@ -56,13 +70,22 @@ def charger_demo(conn, aujourd_hui: date | None = None):
         db.ajouter_operation(conn, btc, il_y_a(jours), "achat", 200.0,
                              quantite=round(200.0 / prix_btc, 6), frais_eur=0.5)
     db.ajouter_operation(conn, eth, il_y_a(300), "achat", 1_200.0, quantite=0.5, frais_eur=3.0)
-    db.ajouter_operation(conn, eth, il_y_a(45), "vente", 400.0, quantite=0.12, frais_eur=1.0)
+    vente_eth = db.ajouter_operation(conn, eth, il_y_a(45), "vente", 400.0, quantite=0.12,
+                                     frais_eur=1.0, nature="euros")
+    # Valeur de TOUT le portefeuille crypto au moment de la vente (sert au calcul de l'impôt)
+    db.enregistrer_valeur_portefeuille(conn, vente_eth, 4_900.0)
     db.ajouter_operation(conn, paxg, il_y_a(200), "achat", 1_000.0, quantite=0.33, frais_eur=2.0)
     db.ajouter_operation(conn, borg, il_y_a(250), "achat", 300.0, quantite=1_500.0, frais_eur=3.0)
     db.ajouter_operation(conn, sol, il_y_a(150), "achat", 500.0, quantite=3.2, frais_eur=5.0)
     db.ajouter_operation(conn, usdc, il_y_a(20), "achat", 500.0, quantite=530.0, frais_eur=0.0)
 
     db.ajouter_operation(conn, action, il_y_a(330), "achat", 1_000.0, quantite=20, frais_eur=2.0)
+    db.ajouter_operation(conn, action, il_y_a(60), "vente", 300.0, quantite=5, frais_eur=1.0)
+    db.ajouter_operation(conn, especes, il_y_a(330), "achat", 500.0, quantite=500)
+    db.ajouter_operation(conn, especes, il_y_a(15), "revenu", 6.0, nature="interet",
+                         note="Intérêts sur les espèces")
+    db.ajouter_operation(conn, action_ue, il_y_a(590), "achat", 1_500.0, quantite=50,
+                         frais_eur=3.0)
 
     # Revenus (pour la purification)
     db.ajouter_operation(conn, action, il_y_a(120), "revenu", 40.0, nature="dividende",
@@ -73,9 +96,11 @@ def charger_demo(conn, aujourd_hui: date | None = None):
                          note="Produit Earn (exemple)")
 
     # Assurance-vie : versements puis valorisations relevées sur l'espace client
-    db.ajouter_operation(conn, msci, il_y_a(500), "versement", 5_000.0)
+    db.ajouter_operation(conn, msci, il_y_a(9 * 365), "versement", 5_000.0)
     db.ajouter_operation(conn, msci, il_y_a(180), "versement", 2_000.0)
-    db.ajouter_operation(conn, fonds_euros, il_y_a(500), "versement", 3_000.0)
+    db.ajouter_operation(conn, fonds_euros, il_y_a(9 * 365), "versement", 3_000.0)
+    db.ajouter_operation(conn, hsbc, il_y_a(400), "versement", 3_000.0)
+    db.ajouter_valorisation(conn, hsbc, il_y_a(5), 3_240.0)
     db.ajouter_valorisation(conn, msci, il_y_a(90), 7_650.0)
     db.ajouter_valorisation(conn, msci, il_y_a(5), 7_980.0)
     db.ajouter_valorisation(conn, fonds_euros, il_y_a(5), 3_105.0)
@@ -93,6 +118,10 @@ def charger_demo(conn, aujourd_hui: date | None = None):
         fonds_euros: ("fonds_euros", {}),
         action: ("entreprise", {"activite": charia.AUCUNE_ACTIVITE, "ratio_dette": 22,
                                 "ratio_liquidites": 12, "ratio_revenus": 3}),
+        action_ue: ("entreprise", {"activite": charia.AUCUNE_ACTIVITE, "ratio_dette": 15,
+                                   "ratio_liquidites": 20, "ratio_revenus": 1}),
+        hsbc: ("fonds", {"certifie": "oui"}),
+        especes: ("liquidites", {"remunere": "oui"}),
     }
     for actif_id, (type_analyse, reponses) in fiches.items():
         db.enregistrer_fiche(conn, actif_id, type_analyse, reponses,

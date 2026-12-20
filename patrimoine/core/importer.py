@@ -97,6 +97,10 @@ def importer_csv(conn, contenu: bytes) -> tuple[int, list[str]]:
             if type_op == "revenu" and nature not in db.NATURES_REVENU:
                 raise ValueError("pour un revenu, indiquez la nature : "
                                  + ", ".join(db.NATURES_REVENU) + ".")
+            if type_op == "achat" and nature and nature not in db.NATURES_ACHAT:
+                raise ValueError("nature d'un achat : euros (par défaut) ou crypto (échange).")
+            if type_op == "vente" and nature and nature not in db.NATURES_VENTE:
+                raise ValueError("nature d'une vente : euros (par défaut) ou crypto (échange).")
             a_importer.append((actif["id"], _date(ligne["date"]), type_op, quantite, montant,
                                frais, ligne.get("note") or None, nature))
         except ValueError as e:

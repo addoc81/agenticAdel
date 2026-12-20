@@ -155,7 +155,7 @@ def test_demo_v2(conn):
     assert statuts["Ethereum"] == "À vérifier"
     assert statuts["SwissBorg BORG"] == "Non évalué"
     b = charia.bilan_purification(conn, 2026)
-    assert b["a_purifier_eur"] == pytest.approx(40 * 0.03 + 12)
+    assert b["a_purifier_eur"] == pytest.approx(40 * 0.03 + 12 + 6)  # dividende, Earn, espèces
 
 
 # --- Migration d'une base V1 --------------------------------------------------------

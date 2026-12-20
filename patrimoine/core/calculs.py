@@ -14,6 +14,7 @@ class Position:
     compte: str
     plateforme: str
     categorie: str
+    enveloppe: str
     mode: str
     statut_charia: str
     quantite: float = 0.0
@@ -85,7 +86,8 @@ def calculer_positions(conn) -> list[Position]:
     for a in db.lister_actifs(conn):
         pos = Position(
             actif_id=a["id"], nom=a["nom"], symbole=a["symbole"], compte=a["compte"],
-            plateforme=a["plateforme"], categorie=a["categorie"], mode=a["mode"],
+            plateforme=a["plateforme"], categorie=a["categorie"], enveloppe=a["enveloppe"],
+            mode=a["mode"],
             statut_charia=a["statut_charia"],
         )
         ops = conn.execute(
@@ -96,6 +98,8 @@ def calculer_positions(conn) -> list[Position]:
             _appliquer_operations_quantite(pos, ops)
             if a["source_prix"] == "coingecko" and a["coingecko_id"] in prix:
                 pos.prix_unitaire_eur, pos.date_prix = prix[a["coingecko_id"]]
+            elif a["source_prix"] == "yahoo" and f"yahoo:{a['ticker']}" in prix:
+                pos.prix_unitaire_eur, pos.date_prix = prix[f"yahoo:{a['ticker']}"]
             elif a["source_prix"] == "manuel" and a["prix_manuel_eur"] is not None:
                 pos.prix_unitaire_eur = a["prix_manuel_eur"]
             if pos.prix_unitaire_eur is not None:

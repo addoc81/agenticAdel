@@ -1,13 +1,21 @@
-"""Récupération des prix en euros depuis CoinGecko (gratuit, sans compte)."""
+"""Récupération des prix en euros.
+
+- Cryptos : CoinGecko (gratuit, sans compte).
+- ETF et actions : Yahoo Finance (gratuit, sans compte, service non officiel : s'il ne
+  répond plus, saisissez le prix à la main).
+"""
 
 import os
-from datetime import datetime
+from datetime import date, datetime
 
 import requests
 
 from . import db
 
 URL_COINGECKO = "https://api.coingecko.com/api/v3/simple/price"
+URL_COINGECKO_HISTORIQUE = "https://api.coingecko.com/api/v3/coins/{id}/history"
+URL_YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/{ticker}"
+ENTETES_YAHOO = {"User-Agent": "Mozilla/5.0", "accept": "application/json"}
 
 # Correspondance symbole -> identifiant CoinGecko, pour pré-remplir le formulaire.
 # Si votre crypto n'est pas dans la liste : cherchez-la sur coingecko.com,
@@ -68,18 +76,85 @@ def recuperer_prix(ids: list[str], session=None, timeout=15) -> dict[str, float]
     return {i: float(v["eur"]) for i, v in donnees.items() if isinstance(v, dict) and "eur" in v}
 
 
+def _entetes_coingecko():
+    entetes = {"accept": "application/json"}
+    cle = os.environ.get("COINGECKO_API_KEY")
+    if cle:
+        entetes["x-cg-demo-api-key"] = cle
+    return entetes
+
+
+def recuperer_prix_historique(coingecko_id: str, jour: date, session=None, timeout=15) -> float | None:
+    """Prix en euros d'une crypto à une date passée (utile pour le calcul des impôts).
+
+    Attention : l'accès gratuit de CoinGecko est limité à l'historique récent (environ
+    un an). Pour une date plus ancienne, saisissez la valeur à la main."""
+    http = session or requests
+    try:
+        rep = http.get(URL_COINGECKO_HISTORIQUE.format(id=coingecko_id),
+                       params={"date": jour.strftime("%d-%m-%Y"), "localization": "false"},
+                       headers=_entetes_coingecko(), timeout=timeout)
+    except requests.RequestException as e:
+        raise ErreurPrix(f"Impossible de joindre CoinGecko ({e.__class__.__name__}).") from e
+    if rep.status_code == 429:
+        raise ErreurPrix("CoinGecko limite le nombre de demandes : réessayez dans une minute.")
+    if rep.status_code != 200:
+        return None
+    return (rep.json().get("market_data") or {}).get("current_price", {}).get("eur")
+
+
+def _yahoo_dernier_cours(ticker, http, timeout):
+    rep = http.get(URL_YAHOO.format(ticker=ticker), params={"range": "5d", "interval": "1d"},
+                   headers=ENTETES_YAHOO, timeout=timeout)
+    if rep.status_code != 200:
+        return None, None
+    resultat = ((rep.json().get("chart") or {}).get("result") or [None])[0]
+    if not resultat:
+        return None, None
+    meta = resultat.get("meta", {})
+    return meta.get("regularMarketPrice"), meta.get("currency")
+
+
+def recuperer_prix_yahoo(tickers: list[str], session=None, timeout=15) -> dict[str, float]:
+    """Dernier cours en euros de chaque code Yahoo (ex. ISWD.L, MC.PA), devise convertie."""
+    http = session or requests
+    resultats, taux = {}, {"EUR": 1.0}
+    try:
+        for t in sorted({t for t in tickers if t}):
+            cours, devise = _yahoo_dernier_cours(t, http, timeout)
+            if cours is None or not devise:
+                continue
+            if devise in ("GBp", "GBX"):        # cotation en pence
+                cours, devise = cours / 100, "GBP"
+            devise = devise.upper()
+            if devise not in taux:
+                change, _ = _yahoo_dernier_cours(f"{devise}EUR=X", http, timeout)
+                if change is None:
+                    continue
+                taux[devise] = change
+            resultats[t] = cours * taux[devise]
+    except requests.RequestException as e:
+        raise ErreurPrix(f"Impossible de joindre Yahoo Finance ({e.__class__.__name__}).") from e
+    return resultats
+
+
 def actualiser_prix(conn, session=None) -> tuple[int, list[str]]:
-    """Met à jour les prix enregistrés. Renvoie (nombre mis à jour, identifiants introuvables)."""
+    """Met à jour les prix enregistrés. Renvoie (nombre mis à jour, codes introuvables)."""
     ids = [r["coingecko_id"] for r in conn.execute(
         "SELECT DISTINCT coingecko_id FROM actifs "
         "WHERE source_prix = 'coingecko' AND coingecko_id IS NOT NULL"
     ).fetchall()]
-    if not ids:
-        return 0, []
-    prix = recuperer_prix(ids, session=session)
+    tickers = [r["ticker"] for r in conn.execute(
+        "SELECT DISTINCT ticker FROM actifs WHERE source_prix = 'yahoo' AND ticker IS NOT NULL"
+    ).fetchall()]
     maintenant = datetime.now().strftime("%Y-%m-%d %H:%M")
+    prix = recuperer_prix(ids, session=session) if ids else {}
     for i, p in prix.items():
         db.enregistrer_prix(conn, i, p, maintenant)
-    db.ecrire_meta(conn, "demo_prix", "0")
-    introuvables = sorted(set(ids) - set(prix))
-    return len(prix), introuvables
+    prix_yahoo = recuperer_prix_yahoo(tickers, session=session) if tickers else {}
+    for t, p in prix_yahoo.items():
+        db.enregistrer_prix(conn, f"yahoo:{t}", p, maintenant)
+    if ids:
+        db.ecrire_meta(conn, "demo_prix", "0")
+    introuvables = sorted(set(ids) - set(prix)) + sorted(set(tickers) - set(prix_yahoo))
+    return len(prix) + len(prix_yahoo), introuvables

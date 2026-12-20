@@ -1,13 +1,15 @@
-# Mon Patrimoine — V2
+# Mon Patrimoine — V4
 
-Votre tableau de bord personnel : crypto (Kraken, SwissBorg, OKX…), assurance-vie Linxea Vie,
-prix de revient, plus-values, répartition, **moteur de règles de finance islamique** et
-**calcul de la purification**.
+Votre tableau de bord personnel : crypto (Kraken, SwissBorg, OKX…), assurances-vie Linxea,
+PEA et compte-titres (Fortuneo, BoursoBank, Trade Republic…), prix de revient, plus-values,
+répartition, **moteur de règles de finance islamique**, **calcul de la purification**,
+**suivi des enveloppes fiscales** et **aide au calcul des impôts**.
 
 **Vos données restent sur votre ordinateur.** Elles sont dans un seul fichier
 (`donnees/patrimoine.db`) qui n'est jamais envoyé sur Internet ni sur GitHub.
 Seule exception : pour connaître les prix, l'application demande à CoinGecko le cours des
-cryptos (par exemple « bitcoin, solana »), sans rien envoyer de vos quantités ni de vos montants.
+cryptos (par exemple « bitcoin, solana ») et à Yahoo Finance le cours des actions et ETF
+(par exemple « AI.PA »), sans rien envoyer de vos quantités ni de vos montants.
 
 ---
 
@@ -59,17 +61,29 @@ pour avoir l'icône sur votre bureau.
 2. **Passer à vos vrais chiffres** : menu « Paramètres » → cochez la confirmation →
    « Tout effacer ».
 3. **Créer vos comptes** (menu « Comptes et actifs » → « Ajouter un compte ») :
-   - `Kraken` (type Crypto)
-   - `SwissBorg` (type Crypto)
-   - `Linxea Vie` (type Assurance-vie)
+   - `Kraken` (enveloppe Crypto)
+   - `SwissBorg` (enveloppe Crypto)
+   - **un compte par contrat Linxea** (enveloppe Assurance-vie), par exemple
+     `Linxea Avenir 2` et `Linxea Spirit 2` ;
+   - plus tard : votre PEA et votre compte-titres (enveloppes PEA et CTO).
+
+   Pour chaque compte, renseignez la **date d'ouverture** (sur vos relevés) : elle compte
+   pour les 8 ans de l'assurance-vie et les 5 ans du PEA. La case « Compte détenu à
+   l'étranger » est pré-cochée pour Kraken, SwissBorg, OKX et Trade Republic.
 4. **Créer vos actifs** (« Ajouter un actif ») :
    - Pour une crypto : choisissez « Quantité × prix », tapez le symbole (BTC, ETH, BORG…).
      Le prix sera automatique.
    - Pour un support Linxea (fonds euros, chaque unité de compte) : choisissez
      « Valeur saisie (assurance-vie) ».
+   - Pour une action ou un ETF (PEA, CTO) : choisissez « Quantité × prix », source
+     « Yahoo Finance », et tapez son code Yahoo : `.PA` pour Paris (ex. `AI.PA` pour
+     Air Liquide), `.AS` Amsterdam, `.DE` Francfort, `.L` Londres. Vous le trouvez en
+     cherchant le nom de l'action sur finance.yahoo.com.
 5. **Saisir vos opérations** (menu « Opérations ») :
    - Crypto : chaque **achat** / **vente** avec la quantité, le montant en euros et les frais.
      Vous trouvez ces chiffres dans l'historique de Kraken et SwissBorg.
+     ⚠️ Indiquez si l'opération s'est faite **contre des euros** ou **contre une autre
+     crypto** (échange) : c'est décisif pour les impôts.
    - **Revenus** : dividendes, récompenses de staking, intérêts (produits « Earn »). Indiquez
      leur valeur en euros, et la quantité de jetons reçus s'ils sont payés en crypto.
    - Linxea : chaque **versement** / **retrait**.
@@ -154,21 +168,72 @@ purification ».
 
 ---
 
-## 6. Sauvegarde
+## 6. Mes enveloppes (nouveau en V3)
+
+Le menu « Mes enveloppes » montre, pour chaque enveloppe (crypto, assurance-vie, PEA, CTO) :
+valeur, gains, et surtout **les dates qui comptent** :
+- **PEA** : date des 5 ans, versements et place restante avant le plafond de 150 000 € ;
+- **Assurance-vie** : ancienneté de chaque contrat et date des 8 ans ;
+- **Comptes à l'étranger** : la liste des comptes à déclarer chaque année.
+
+---
+
+## 7. Impôts (nouveau en V4)
+
+> ⚠️ **Aide au calcul, pas un conseil fiscal.** Les règles et les taux changent (par exemple
+> les prélèvements sociaux). Vérifiez les paramètres de l'onglet « Mes paramètres »,
+> comparez avec les IFU que vos banques vous envoient, et faites relire par un
+> expert-comptable en cas de doute. L'application ne propose que des pistes **légales**.
+
+Le menu « Impôts », pour l'année choisie :
+
+| Onglet | Contenu |
+|---|---|
+| **Récapitulatif** | Les cases à remplir (3AN/3BN crypto, 3VG/3VH CTO, 2DC dividendes, 2TR intérêts) et les comptes étrangers à déclarer (3916 / 3916-bis, cases 8UU / 8TT) |
+| **Crypto** | Le calcul officiel de chaque vente contre des euros (formulaire 2086), la franchise de 305 €, et la récupération des prix historiques |
+| **CTO et dividendes** | Les plus-values au prix moyen, les moins-values reportables 10 ans, et la comparaison **flat tax / barème progressif** |
+| **Assurance-vie** | Simulateur de retrait, abattement de 4 600 € / 9 200 € après 8 ans, montant retirable sans impôt sur le revenu |
+| **Conseils** | Les pistes légales chiffrées avec vos données |
+| **Mes paramètres** | Situation (marié / célibataire), tranche d'imposition, taux |
+
+### La règle crypto, en bref
+- Les **échanges entre cryptos** ne sont **pas imposés**. Seule une vente contre des euros
+  (ou un achat de bien) l'est.
+- La plus-value d'une vente = prix de vente − frais − (prix d'achat total de tout le
+  portefeuille × prix de vente ÷ valeur de **tout** le portefeuille crypto au moment de la
+  vente).
+- Pour cette « valeur de tout le portefeuille », l'application la calcule avec les prix
+  historiques (bouton de téléchargement depuis CoinGecko, environ 1 an d'historique gratuit),
+  **ou** vous la saisissez vous-même.
+- Si le total de vos ventes de l'année ne dépasse pas **305 €**, tout est exonéré.
+
+---
+
+## 8. Sauvegarde
 
 Tout est dans `donnees/patrimoine.db`. Une fois par mois : menu « Paramètres » →
 « Télécharger une copie de sauvegarde », et rangez la copie sur une clé USB ou un disque externe.
 
 ---
 
-## 7. Prochaines versions
+### Mettre à jour vers une nouvelle version
+1. Téléchargez à nouveau le ZIP de la branche (étape 2 de l'installation).
+2. Copiez les nouveaux fichiers par-dessus les anciens, **sans toucher au dossier `donnees`**
+   (il contient vos chiffres).
+3. Relancez `lancer.bat` : la base est mise à jour toute seule, vos données sont conservées.
+
+---
+
+## 9. Prochaines versions
 
 - ~~**V2** — Moteur de règles de finance islamique et purification~~ ✅
-- **V3** — Connexion automatique Kraken (et OKX) par clé API **en lecture seule**, import
+- ~~**V3** — Enveloppes : plusieurs contrats Linxea, PEA, CTO, cours des actions et ETF~~ ✅
+- ~~**V4** — Aide au calcul des impôts et pistes légales d'optimisation~~ ✅
+- **V5** — Connexion automatique Kraken (et OKX) par clé API **en lecture seule**, import
   direct des exports SwissBorg, lecture des relevés Linxea en PDF.
-- **V4** — Questions en langage naturel (« Combien ai-je investi ce trimestre ? »),
+- **V6** — Questions en langage naturel (« Combien ai-je investi ce trimestre ? »),
   historique mensuel de la valeur, suivi du DCA.
-- **V5** — Tableau de bord de vie : échéances administratives, documents, rappels, objectifs.
+- **V7** — Tableau de bord de vie : échéances administratives, documents, rappels, objectifs.
 
 ---
 

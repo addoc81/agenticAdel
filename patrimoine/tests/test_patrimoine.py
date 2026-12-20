@@ -95,7 +95,7 @@ def test_demo_coherente(conn):
     t = calculs.totaux(positions)
     assert t["nb_sans_valeur"] == 0
     assert t["valeur_eur"] > 0 and t["investi_eur"] > 0
-    assert set(calculs.repartition(positions, "plateforme")) == {"Kraken", "SwissBorg", "Linxea Vie", "Courtier"}
+    assert set(calculs.repartition(positions, "plateforme")) == {"Kraken", "SwissBorg", "Linxea Vie", "Trade Republic", "Fortuneo"}
     assert 0 < calculs.part_conforme_pct(positions) < 100
     assert db.lire_meta(conn, "demo") == "1"
 

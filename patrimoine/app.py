@@ -1,4 +1,4 @@
-"""Mon Patrimoine — tableau de bord personnel (V2).
+"""Mon Patrimoine — tableau de bord personnel (V4).
 
 Lancement : double-cliquez sur « lancer.bat » (Windows), ou tapez :
     streamlit run app.py
@@ -10,7 +10,9 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from core import calculs, charia, db, demo, importer, prix
+import time
+
+from core import calculs, charia, db, demo, fiscal, importer, prix
 
 st.set_page_config(page_title="Mon Patrimoine", page_icon="📊", layout="wide")
 
@@ -79,8 +81,9 @@ def camembert(donnees: dict, titre: str, couleurs=None):
 st.sidebar.title("📊 Mon Patrimoine")
 page = st.sidebar.radio(
     "Menu",
-    ["Tableau de bord", "Comptes et actifs", "Opérations", "Valorisations assurance-vie",
-     "Conformité charia", "Purification", "Import CSV", "Paramètres"],
+    ["Tableau de bord", "Mes enveloppes", "Comptes et actifs", "Opérations",
+     "Valorisations assurance-vie", "Conformité charia", "Purification", "Impôts",
+     "Import CSV", "Paramètres"],
 )
 st.sidebar.caption("Vos données restent sur votre ordinateur "
                    f"(fichier `{db.CHEMIN_DB.name}` dans le dossier `donnees`).")
@@ -162,12 +165,15 @@ def page_tableau_de_bord():
         st.warning(f"{t['nb_sans_valeur']} actif(s) sans valeur connue : ils ne sont pas comptés "
                    "dans les totaux. Voir les alertes sous le tableau.")
 
-    g1, g2, g3 = st.columns(3)
+    g1, g2 = st.columns(2)
     with g1:
         camembert(calculs.repartition(positions, "categorie"), "Par type d'actif")
     with g2:
-        camembert(calculs.repartition(positions, "plateforme"), "Par plateforme")
+        camembert(calculs.repartition(positions, "enveloppe"), "Par enveloppe fiscale")
+    g3, g4 = st.columns(2)
     with g3:
+        camembert(calculs.repartition(positions, "plateforme"), "Par plateforme")
+    with g4:
         camembert(calculs.repartition(positions, "statut_charia"), "Statut charia",
                   COULEURS_CHARIA)
 
@@ -213,26 +219,80 @@ def page_tableau_de_bord():
 
 def page_comptes_actifs():
     st.title("Comptes et actifs")
-    st.markdown("Un **compte** = une plateforme (Kraken, SwissBorg, Linxea Vie…). "
+    st.markdown("Un **compte** = une enveloppe chez une plateforme : un contrat d'assurance-vie, "
+                "un PEA, un compte-titres (CTO), un compte crypto… "
                 "Un **actif** = ce que vous détenez dans ce compte (Bitcoin, un fonds…).")
 
     with st.expander("➕ Ajouter un compte", expanded=not db.lister_comptes(conn)):
+        plateforme = st.selectbox("Plateforme", db.PLATEFORMES, key="nouvelle_plateforme")
         with st.form("nouveau_compte", clear_on_submit=True):
-            c1, c2, c3 = st.columns(3)
-            plateforme = c1.selectbox("Plateforme", db.PLATEFORMES)
-            nom = c2.text_input("Nom du compte", placeholder="ex. Kraken")
-            type_compte = c3.selectbox("Type", db.TYPES_COMPTE)
+            c1, c2 = st.columns(2)
+            nom = c1.text_input("Nom du compte", placeholder="ex. Linxea Avenir 2, PEA Fortuneo…",
+                                help="Un nom différent pour chaque contrat ou compte.")
+            type_defaut = db.ENVELOPPE_PAR_PLATEFORME.get(plateforme, "Autre")
+            type_compte = c2.selectbox("Enveloppe fiscale", db.TYPES_COMPTE,
+                                       index=db.TYPES_COMPTE.index(type_defaut),
+                                       help="Détermine comment ce compte est imposé.")
+            c3, c4 = st.columns(2)
+            ouverture = c3.date_input("Date d'ouverture", value=None, format="DD/MM/YYYY",
+                                      min_value=date(1980, 1, 1), max_value=date.today(),
+                                      help="Indispensable pour l'assurance-vie (8 ans) et le "
+                                           "PEA (5 ans). Elle figure sur vos relevés.")
+            etranger = c4.checkbox("Compte détenu à l'étranger (à déclarer : 3916 / 3916-bis)",
+                                   value=plateforme in db.PLATEFORMES_ETRANGERES,
+                                   help="Plateforme établie hors de France. Pré-coché pour Kraken, "
+                                        "SwissBorg, OKX et Trade Republic : vérifiez pour votre cas.")
             if st.form_submit_button("Créer le compte", type="primary"):
                 try:
-                    db.ajouter_compte(conn, nom or plateforme, plateforme, type_compte)
+                    db.ajouter_compte(conn, nom or plateforme, plateforme, type_compte,
+                                      ouverture.isoformat() if ouverture else None, etranger)
                     st.success("Compte créé.")
                     st.rerun()
-                except Exception:
-                    st.error("Un compte porte déjà ce nom.")
+                except Exception as e:
+                    st.error("Un compte porte déjà ce nom." if "UNIQUE" in str(e) else str(e))
 
     comptes = db.lister_comptes(conn)
     if not comptes:
         return
+
+    st.subheader("Mes comptes")
+    st.dataframe(pd.DataFrame([{
+        "Compte": c["nom"], "Plateforme": c["plateforme"], "Enveloppe": c["type"],
+        "Ouvert le": pd.to_datetime(c["date_ouverture"]).strftime("%d/%m/%Y")
+        if c["date_ouverture"] else "—",
+        "Ancienneté": (f"{db.annees_depuis(c['date_ouverture']):.1f} ans".replace(".", ",")
+                       if c["date_ouverture"] else "—"),
+        "À l'étranger": "Oui" if c["etranger"] else "Non",
+    } for c in comptes]), hide_index=True, width="stretch")
+
+    with st.expander("✏️ Modifier un compte"):
+        par_id = {c["id"]: c for c in comptes}
+        cid = st.selectbox("Compte", list(par_id), format_func=lambda i: par_id[i]["nom"],
+                           key="compte_a_modifier")
+        c = par_id[cid]
+        with st.form(f"modifier_compte_{cid}"):
+            c1, c2 = st.columns(2)
+            type_compte = c1.selectbox("Enveloppe fiscale", db.TYPES_COMPTE,
+                                       index=db.TYPES_COMPTE.index(c["type"])
+                                       if c["type"] in db.TYPES_COMPTE else 0)
+            ouverture = c2.date_input(
+                "Date d'ouverture", format="DD/MM/YYYY", min_value=date(1980, 1, 1),
+                max_value=date.today(),
+                value=date.fromisoformat(c["date_ouverture"]) if c["date_ouverture"] else None)
+            c3, c4 = st.columns(2)
+            etranger = c3.checkbox("Compte détenu à l'étranger", value=bool(c["etranger"]))
+            versements = c4.number_input(
+                "PEA : total des versements (€)", min_value=0.0,
+                value=float(c["versements_eur"]) if c["versements_eur"] is not None else None,
+                placeholder="estimé d'après vos achats",
+                help="Montant affiché sur votre espace client. Sert à suivre le plafond de "
+                     "150 000 €. Laissez vide pour une estimation.")
+            if st.form_submit_button("Enregistrer", type="primary"):
+                db.modifier_compte(conn, cid, type=type_compte,
+                                   date_ouverture=ouverture.isoformat() if ouverture else None,
+                                   etranger=etranger, versements_eur=versements)
+                st.success("Compte modifié.")
+                st.rerun()
 
     with st.expander("➕ Ajouter un actif", expanded=not db.lister_actifs(conn)):
         mode = st.radio("Comment connaissez-vous sa valeur ?", list(db.MODES),
@@ -245,14 +305,20 @@ def page_comptes_actifs():
             nom = c2.text_input("Nom de l'actif", placeholder="ex. Bitcoin, Fonds euros…")
             categorie = c3.selectbox("Catégorie", db.CATEGORIES,
                                      index=0 if mode == "quantite" else 5)
-            source, cg_id, prix_manuel, symbole = "manuel", None, None, None
+            source, cg_id, prix_manuel, symbole, ticker = "manuel", None, None, None, None
             if mode == "quantite":
-                c4, c5, c6 = st.columns(3)
+                c4, c5 = st.columns(2)
                 symbole = c4.text_input("Symbole", placeholder="ex. BTC")
                 source = c5.selectbox("Prix", list(db.SOURCES_PRIX), format_func=db.SOURCES_PRIX.get)
-                cg_id = c6.text_input("Identifiant CoinGecko (si automatique)",
-                                      placeholder="laisser vide = deviné d'après le symbole")
-                prix_manuel = st.number_input("Prix unitaire en € (si saisi à la main)",
+                c6, c7, c8 = st.columns(3)
+                cg_id = c6.text_input("Crypto : identifiant CoinGecko",
+                                      placeholder="vide = deviné d'après le symbole")
+                ticker = c7.text_input("ETF / action : code Yahoo Finance",
+                                       placeholder="ex. ISWD.L, MC.PA",
+                                       help="Cherchez l'ETF sur finance.yahoo.com : le code est "
+                                            "entre parenthèses. Suffixe de la Bourse : .PA Paris, "
+                                            ".AS Amsterdam, .DE Allemagne, .L Londres.")
+                prix_manuel = c8.number_input("Sinon : prix unitaire en €",
                                               min_value=0.0, value=0.0, format="%.6f")
             note = st.text_input("Note (facultatif)")
             st.caption("Le statut charia se renseigne ensuite dans la page « Conformité charia ».")
@@ -268,9 +334,12 @@ def page_comptes_actifs():
                             st.stop()
                     try:
                         db.ajouter_actif(conn, compte["id"], nom, categorie, mode, symbole, source,
-                                         cg_id, prix_manuel or None, note=note or None)
+                                         cg_id, prix_manuel or None, note=note or None,
+                                         ticker=ticker)
                         st.success("Actif créé.")
                         st.rerun()
+                    except ValueError as e:
+                        st.error(str(e))
                     except Exception:
                         st.error("Cet actif existe déjà dans ce compte.")
 
@@ -280,8 +349,9 @@ def page_comptes_actifs():
         st.dataframe(pd.DataFrame([{
             "Compte": a["compte"], "Actif": a["nom"], "Symbole": a["symbole"] or "",
             "Catégorie": a["categorie"], "Valeur": db.MODES[a["mode"]],
-            "Prix": (db.SOURCES_PRIX[a["source_prix"]] + (f" ({a['coingecko_id']})"
-                     if a["coingecko_id"] else "")) if a["mode"] == "quantite" else "",
+            "Prix": (db.SOURCES_PRIX[a["source_prix"]].split(" (")[0].replace("Automatique — ", "Auto ")
+                     + (f" ({a['coingecko_id'] or a['ticker']})"
+                        if a["source_prix"] != "manuel" else "")) if a["mode"] == "quantite" else "",
             "Charia": a["statut_charia"], "Note": a["note"] or "",
         } for a in actifs]), hide_index=True, width="stretch")
 
@@ -291,14 +361,15 @@ def page_comptes_actifs():
             note = st.text_input("Note", value=a["note"] or "")
             champs = {"note": note or None}
             if a["mode"] == "quantite":
-                c3, c4, c5 = st.columns(3)
-                src = c3.selectbox("Prix", list(db.SOURCES_PRIX), format_func=db.SOURCES_PRIX.get,
+                src = st.selectbox("Prix", list(db.SOURCES_PRIX), format_func=db.SOURCES_PRIX.get,
                                    index=list(db.SOURCES_PRIX).index(a["source_prix"]))
-                cg = c4.text_input("Identifiant CoinGecko", value=a["coingecko_id"] or "")
+                c3, c4, c5 = st.columns(3)
+                cg = c3.text_input("Identifiant CoinGecko", value=a["coingecko_id"] or "")
+                tk = c4.text_input("Code Yahoo Finance", value=a["ticker"] or "")
                 pm = c5.number_input("Prix manuel (€)", min_value=0.0,
                                      value=float(a["prix_manuel_eur"] or 0.0), format="%.6f")
                 champs.update(source_prix=src, coingecko_id=cg.strip().lower() or None,
-                              prix_manuel_eur=pm or None)
+                              ticker=tk.strip().upper() or None, prix_manuel_eur=pm or None)
             b1, b2 = st.columns([1, 5])
             if b1.form_submit_button("Enregistrer", type="primary"):
                 db.modifier_actif(conn, a["id"], **champs)
@@ -349,6 +420,14 @@ def page_operations():
             montant = c4.number_input("Montant total en € (hors frais)", min_value=0.0,
                                       format="%.2f")
             frais = c5.number_input("Frais en €", min_value=0.0, format="%.2f")
+            if a["enveloppe"] == "Crypto":
+                natures = db.NATURES_ACHAT if type_op == "achat" else db.NATURES_VENTE
+                nature = st.radio("Payé avec…" if type_op == "achat" else "Vendu contre…",
+                                  list(natures), format_func=natures.get, horizontal=True,
+                                  help="Important pour les impôts : seul un retour en euros est "
+                                       "imposable. Pour un échange BTC → SOL, saisissez une VENTE "
+                                       "de BTC « contre une autre crypto » et un ACHAT de SOL "
+                                       "« payé avec une autre crypto », avec la valeur en euros.")
         else:
             c3, c4 = st.columns(2)
             montant = c3.number_input("Montant en €", min_value=0.0, format="%.2f")
@@ -370,7 +449,9 @@ def page_operations():
             "N°": o["id"], "Date": pd.to_datetime(o["date"]).strftime("%d/%m/%Y"),
             "Compte": o["compte"], "Actif": o["actif"],
             "Type": (f"Revenu — {db.NATURES_REVENU.get(o['nature'], '?').split(' (')[0].lower()}"
-                     if o["type"] == "revenu" else o["type"].capitalize()),
+                     if o["type"] == "revenu" else
+                     f"{o['type'].capitalize()} (échange crypto)" if o["nature"] == "crypto"
+                     else o["type"].capitalize()),
             "Quantité": qte(o["quantite"]) if o["mode"] == "quantite" else "",
             "Montant": eur(o["montant_eur"]), "Frais": eur(o["frais_eur"]),
             "Note": o["note"] or "",
@@ -647,6 +728,318 @@ def page_purification():
                 st.rerun()
 
 
+# --- Page : mes enveloppes ------------------------------------------------------
+
+def page_enveloppes():
+    st.title("Mes enveloppes")
+    st.markdown("Chaque enveloppe a ses règles fiscales. Les dates d'ouverture comptent : "
+                "**5 ans** pour le PEA, **8 ans** pour l'assurance-vie.")
+    positions = calculs.calculer_positions(conn)
+    par_env = {}
+    for p in positions:
+        r = par_env.setdefault(p.enveloppe, {"valeur": 0.0, "investi": 0.0})
+        r["investi"] += p.investi_eur
+        r["valeur"] += p.valeur_eur or 0.0
+    if not par_env:
+        st.info("Créez d'abord vos comptes dans « Comptes et actifs ».")
+        return
+    cols = st.columns(max(len(par_env), 1))
+    for col, (env, r) in zip(cols, sorted(par_env.items(), key=lambda kv: -kv[1]["valeur"])):
+        col.metric(env, eur(r["valeur"], 0), eur(r["valeur"] - r["investi"], 0) + " de gains")
+
+    st.subheader("PEA")
+    peas = fiscal.etat_pea(conn)
+    if not peas:
+        st.info("Pas encore de PEA. Le délai de 5 ans court dès l'ouverture : ouvrir tôt, même "
+                "avec peu, « prend date ». Pour un investisseur halal : les ETF islamiques courants "
+                "ne sont pas éligibles au PEA, il se construit avec des actions européennes en "
+                "direct.")
+    for p in peas:
+        with st.container(border=True):
+            st.markdown(f"**{p['compte']}**")
+            if not p["date_ouverture"]:
+                st.warning("Date d'ouverture manquante : renseignez-la dans « Comptes et actifs ».")
+                continue
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Ancienneté", f"{p['anciennete_ans']:.1f} ans".replace(".", ","))
+            c2.metric("Valeur", eur(p["valeur_eur"], 0), eur(p["gains_eur"], 0) + " de gains")
+            c3.metric("Versements" + (" (estimés)" if p["versements_estimes"] else ""),
+                      eur(p["versements_eur"], 0),
+                      f"reste {eur(p['plafond_restant_eur'], 0)} avant le plafond",
+                      delta_color="off")
+            st.progress(min(p["anciennete_ans"] / 5, 1.0),
+                        text="✅ Plus de 5 ans : gains exonérés d'impôt sur le revenu"
+                        if p["plus_de_5_ans"] else
+                        f"5 ans le {p['date_5_ans'].strftime('%d/%m/%Y')} : ne rien retirer avant")
+
+    st.subheader("Assurances-vie")
+    contrats = fiscal.contrats_av(conn)
+    if not contrats:
+        st.info("Pas encore de contrat d'assurance-vie.")
+    for c in contrats:
+        with st.container(border=True):
+            st.markdown(f"**{c.compte}**")
+            if not c.date_ouverture:
+                st.warning("Date d'ouverture manquante : renseignez-la dans « Comptes et actifs ».")
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Ancienneté", "—" if c.anciennete_ans is None
+                      else f"{c.anciennete_ans:.1f} ans".replace(".", ","))
+            c2.metric("Valeur", eur(c.valeur_eur, 0))
+            c3.metric("Versements nets", eur(c.versements_eur, 0),
+                      eur(c.gains_eur, 0) + " de gains")
+            if c.date_ouverture:
+                st.progress(min(c.anciennete_ans / 8, 1.0),
+                            text="✅ Plus de 8 ans : abattement annuel sur les gains retirés"
+                            if c.plus_de_8_ans else
+                            f"8 ans le {c.date_8_ans.strftime('%d/%m/%Y')}")
+            if not c.complet:
+                st.caption("⚠️ Un support n'a pas de valorisation : la valeur est incomplète.")
+
+    st.subheader("Comptes à l'étranger")
+    etr = fiscal.comptes_etrangers(conn)
+    if etr:
+        st.dataframe(pd.DataFrame([{"Compte": e["compte"], "Plateforme": e["plateforme"],
+                                    "Formulaire annuel": e["formulaire"]} for e in etr]),
+                     hide_index=True, width="stretch")
+        st.caption("À déclarer chaque année avec la déclaration de revenus, même sans opération.")
+    else:
+        st.write("Aucun compte marqué « à l'étranger ».")
+
+
+# --- Page : impôts -----------------------------------------------------------------
+
+def page_impots():
+    st.title("Impôts")
+    st.warning("**Aide au calcul, pas un conseil fiscal.** Les règles et les taux changent : "
+               "vérifiez les paramètres, comparez avec les IFU de vos banques, et faites "
+               "relire par un expert-comptable en cas de doute.")
+    params = fiscal.lire_params(conn)
+    annees = sorted({int(o["date"][:4]) for o in db.lister_operations(conn)}
+                    | {date.today().year}, reverse=True)
+    annee = st.selectbox("Revenus de l'année", annees,
+                         help="La déclaration se fait au printemps de l'année suivante "
+                              "(ex. revenus 2026 déclarés en 2027).")
+    t_recap, t_crypto, t_cto, t_av, t_conseils, t_params = st.tabs(
+        ["Récapitulatif", "Crypto", "CTO et dividendes", "Assurance-vie", "Conseils",
+         "Mes paramètres"])
+
+    with t_recap:
+        crypto = fiscal.bilan_crypto(conn, annee, params)
+        cto = fiscal.bilan_cto(conn, annee)
+        comp = fiscal.comparer_pfu_bareme(conn, annee, params)
+        rev = fiscal.revenus_annee(conn, annee)
+        ps = (cto["imposable_eur"] + rev["dividendes_eur"] + rev["interets_eur"]) \
+            * params["taux_ps"] / 100
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Crypto : impôt estimé", eur(crypto["impot_estime_eur"]),
+                  help="Flat tax (impôt + prélèvements sociaux) sur la plus-value nette.")
+        c2.metric("CTO et revenus : impôt estimé",
+                  eur(min(comp["pfu_eur"], comp["bareme_eur"]) + ps),
+                  help="Impôt sur le revenu (option la moins chère) + prélèvements sociaux. "
+                       "Une partie est souvent déjà prélevée à la source par votre banque.")
+        c3.metric("Comptes à l'étranger à déclarer", len(fiscal.comptes_etrangers(conn)))
+        if not crypto["complet"]:
+            st.error("Calcul crypto incomplet : il manque la valeur du portefeuille pour au "
+                     "moins une vente. Voir l'onglet « Crypto ».")
+        lignes = fiscal.recapitulatif(conn, annee, params)
+        if lignes:
+            for l in lignes:
+                with st.container(border=True):
+                    c1, c2 = st.columns([1, 3])
+                    montant = "" if l["montant_eur"] is None else f" : **{eur(l['montant_eur'], 0)}**"
+                    c1.markdown(f"**Case {l['case']}**{montant}  \n:gray[{l['formulaire']}]")
+                    c2.write(l["detail"])
+            st.caption("Les montants se déclarent arrondis à l'euro. Les cases indiquées sont "
+                       "celles des formulaires habituels : vérifiez-les sur le formulaire de "
+                       "l'année.")
+        else:
+            st.info("Rien à déclarer pour cette année d'après vos opérations.")
+
+    with t_crypto:
+        st.markdown("**Méthode officielle** : à chaque vente **contre des euros**, "
+                    "plus-value = prix de vente − frais − *prix total d'acquisition* × prix de "
+                    "vente ÷ *valeur de tout votre portefeuille crypto* au moment de la vente. "
+                    "Les échanges entre cryptos ne sont pas imposés. Si le total de vos ventes de "
+                    f"l'année ne dépasse pas {params['franchise_crypto']:.0f} €, tout est exonéré.")
+        b = fiscal.bilan_crypto(conn, annee, params)
+        c1, c2, c3, c4 = st.columns(4)
+        c1.metric("Total des ventes", eur(b["total_cessions_eur"]))
+        c2.metric("Plus-value nette", eur(b["plus_value_nette_eur"]))
+        c3.metric("Imposable", "Exonéré" if b["exonere"] and b["cessions"]
+                  else eur(b["imposable_eur"]))
+        c4.metric("Impôt estimé", eur(b["impot_estime_eur"]))
+        if b["cessions"]:
+            st.dataframe(pd.DataFrame([{
+                "Date": pd.to_datetime(c.date).strftime("%d/%m/%Y"), "Actif": c.actif,
+                "Compte": c.compte, "Prix de vente": eur(c.prix_cession_eur),
+                "Frais": eur(c.frais_eur),
+                "Valeur du portefeuille": eur(c.valeur_portefeuille_eur, 0),
+                "Origine de la valeur": c.source_valeur,
+                "Prix d'acquisition total": eur(c.prix_acquisition_avant_eur, 0),
+                "Plus-value": eur(c.plus_value_eur),
+            } for c in b["cessions"]]), hide_index=True, width="stretch")
+            st.caption("Ces colonnes correspondent aux lignes du formulaire 2086 (une colonne "
+                       "par vente).")
+        else:
+            st.info("Aucune vente de crypto contre des euros cette année.")
+
+        manquants = fiscal.prix_historiques_manquants(conn)
+        if manquants:
+            st.subheader("Valeurs manquantes")
+            st.write(f"Il manque {len(manquants)} prix historique(s) pour calculer la valeur du "
+                     "portefeuille à la date de certaines ventes. Deux solutions :")
+            st.markdown("**1. Les télécharger depuis CoinGecko** (gratuit, limité à environ un an "
+                        "d'historique ; environ 3 secondes par prix).")
+            if st.button(f"Télécharger jusqu'à 20 prix historiques"):
+                barre = st.progress(0.0)
+                ok, erreurs = 0, []
+                for k, (cg, jour) in enumerate(manquants[:20]):
+                    try:
+                        p = prix.recuperer_prix_historique(cg, date.fromisoformat(jour))
+                        if p is not None:
+                            db.enregistrer_prix_historique(conn, cg, jour, p)
+                            ok += 1
+                        else:
+                            erreurs.append(f"{cg} au {jour}")
+                    except prix.ErreurPrix as e:
+                        erreurs.append(str(e))
+                        break
+                    barre.progress((k + 1) / min(len(manquants), 20))
+                    time.sleep(2.5)       # respecte la limite gratuite de CoinGecko
+                st.success(f"{ok} prix téléchargé(s).")
+                if erreurs:
+                    st.warning("Non trouvés : " + ", ".join(erreurs[:10]) + ". Saisissez la "
+                               "valeur du portefeuille à la main (solution 2).")
+        cessions_toutes = [c for c in fiscal.cessions_crypto(conn)]
+        if cessions_toutes:
+            st.markdown("**2. Saisir vous-même la valeur du portefeuille** à la date d'une vente "
+                        "(valeur de TOUTES vos cryptos, toutes plateformes et portefeuilles, juste "
+                        "avant la vente). Elle a priorité sur le calcul automatique.")
+            par_id = {c.operation_id: c for c in cessions_toutes}
+            with st.form("valeur_portefeuille"):
+                c1, c2 = st.columns(2)
+                oid = c1.selectbox("Vente", list(par_id), format_func=lambda i: (
+                    f"{par_id[i].date} — {par_id[i].actif} — {eur(par_id[i].prix_cession_eur)}"))
+                valeur = c2.number_input("Valeur du portefeuille (€)", min_value=0.0,
+                                         value=None, format="%.2f",
+                                         placeholder="vide = calcul automatique")
+                if st.form_submit_button("Enregistrer", type="primary"):
+                    db.enregistrer_valeur_portefeuille(conn, oid, valeur or None)
+                    st.rerun()
+
+    with t_cto:
+        b = fiscal.bilan_cto(conn, annee)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Plus-value nette de l'année", eur(b["plus_value_nette_eur"]))
+        c2.metric("Moins-values anciennes utilisées", eur(b["moins_values_imputees_eur"]))
+        c3.metric("Imposable", eur(b["imposable_eur"]))
+        if b["cessions"]:
+            st.dataframe(pd.DataFrame([{
+                "Date": pd.to_datetime(c.date).strftime("%d/%m/%Y"), "Actif": c.actif,
+                "Compte": c.compte, "Prix de vente net": eur(c.prix_cession_net_eur),
+                "Prix de revient (moyen)": eur(c.prix_revient_eur),
+                "Plus-value": eur(c.plus_value_eur)} for c in b["cessions"]]),
+                hide_index=True, width="stretch")
+        if b["reports"]:
+            st.write("**Moins-values reportables** (utilisables pendant 10 ans) :")
+            st.dataframe(pd.DataFrame([{"Année": r["annee"], "Reste": eur(r["montant_eur"]),
+                                        "Utilisable jusqu'en": r["expire_apres"]}
+                                       for r in b["reports"]]), hide_index=True)
+        comp = fiscal.comparer_pfu_bareme(conn, annee, params)
+        st.subheader("Flat tax ou barème progressif ?")
+        if comp["base_eur"] <= 0:
+            st.write("Pas de revenu de placement imposable cette année.")
+        else:
+            c1, c2 = st.columns(2)
+            c1.metric("Flat tax (12,8 %)", eur(comp["pfu_eur"]))
+            c2.metric(f"Barème (tranche {params['tmi']} %)", eur(comp["bareme_eur"]))
+            st.write("👉 **" + ("Le barème progressif (case 2OP)" if comp["meilleur"] == "bareme"
+                               else "La flat tax") + f"** est l'option la moins chère, de "
+                     f"{eur(comp['ecart_eur'])}. Le choix vaut pour tous les revenus de "
+                     "placement du foyer de l'année. Les prélèvements sociaux sont dus dans "
+                     "les deux cas.")
+
+    with t_av:
+        contrats = fiscal.contrats_av(conn)
+        if not contrats:
+            st.info("Pas de contrat d'assurance-vie.")
+        else:
+            utilise = fiscal.abattement_av_utilise(conn, annee)
+            restant = max(fiscal.abattement_av(params) - utilise, 0.0)
+            st.write(f"Abattement annuel ({'couple' if params['situation'] == 'couple' else 'seul'}) : "
+                     f"**{eur(fiscal.abattement_av(params), 0)}**, déjà utilisé cette année "
+                     f"(estimation) : {eur(utilise, 0)}, **reste {eur(restant, 0)}**. Il est "
+                     "partagé entre tous les contrats de plus de 8 ans.")
+            st.subheader("Simuler un retrait")
+            par_nom = {c.compte: c for c in contrats}
+            with st.form("simulation_av"):
+                c1, c2 = st.columns(2)
+                nom = c1.selectbox("Contrat", list(par_nom))
+                montant = c2.number_input("Montant à retirer (€)", min_value=0.0,
+                                          value=1_000.0, step=500.0)
+                lancer = st.form_submit_button("Calculer", type="primary")
+            c = par_nom[nom]
+            sim = fiscal.simuler_rachat_av(c, montant, params, restant)
+            c1, c2, c3, c4 = st.columns(4)
+            c1.metric("Part de gains", eur(sim["gains_eur"]),
+                      help="Seule cette part est imposée ; le reste est votre capital.")
+            c2.metric("Impôt sur le revenu", eur(sim["impot_revenu_eur"]))
+            c3.metric("Prélèvements sociaux", eur(sim["prelevements_sociaux_eur"]))
+            c4.metric("Total", eur(sim["total_eur"]))
+            if c.plus_de_8_ans:
+                st.success(f"Ce contrat a plus de 8 ans : vous pouvez retirer jusqu'à "
+                           f"**{eur(fiscal.rachat_sans_impot_sur_le_revenu(c, restant), 0)}** "
+                           "cette année sans impôt sur le revenu.")
+            elif c.date_8_ans:
+                st.info(f"Ce contrat aura 8 ans le {c.date_8_ans.strftime('%d/%m/%Y')} : "
+                        "avant, la part de gains est taxée à 12,8 % + prélèvements sociaux.")
+            st.caption("Simplifications : versements ≤ 150 000 € ; sur le fonds euros, les "
+                       "prélèvements sociaux sont en général déjà prélevés chaque année (le "
+                       "montant réel sera alors plus faible).")
+
+    with t_conseils:
+        st.markdown("Pistes **légales** pour payer moins, calculées avec vos chiffres. "
+                    "Rien n'est automatique : c'est vous qui décidez.")
+        for k in fiscal.conseils(conn, annee if annee == date.today().year else None,
+                                 params=params):
+            with st.container(border=True):
+                icone = "🔴" if k["priorite"] == 0 else "⭐" if k["priorite"] == 1 else "💡"
+                titre = f"{icone} **{k['titre']}**"
+                if k["gain_eur"]:
+                    titre += f" — économie possible : environ {eur(k['gain_eur'], 0)}"
+                st.markdown(titre)
+                st.write(k["texte"])
+
+    with t_params:
+        st.info(fiscal.AVERTISSEMENT_TAUX)
+        with st.form("params_fiscaux"):
+            c1, c2 = st.columns(2)
+            situation = c1.radio("Situation", ["couple", "seul"], horizontal=True,
+                                 index=0 if params["situation"] == "couple" else 1,
+                                 format_func={"couple": "Marié ou pacsé",
+                                              "seul": "Célibataire"}.get)
+            tmi = c2.selectbox("Tranche marginale d'imposition (TMI)", [0, 11, 30, 41, 45],
+                               index=[0, 11, 30, 41, 45].index(params["tmi"]),
+                               format_func=lambda t: f"{t} %",
+                               help="Indiquée sur votre avis d'impôt (« taux marginal »).")
+            c3, c4, c5, c6 = st.columns(4)
+            ir = c3.number_input("Flat tax : impôt (%)", 0.0, 100.0, float(params["taux_ir_pfu"]))
+            ps = c4.number_input("Prélèvements sociaux (%)", 0.0, 100.0, float(params["taux_ps"]))
+            ps_av = c5.number_input("Prél. sociaux assurance-vie (%)", 0.0, 100.0,
+                                    float(params["taux_ps_av"]))
+            av8 = c6.number_input("Assurance-vie > 8 ans (%)", 0.0, 100.0,
+                                  float(params["taux_ir_av_8ans"]))
+            if st.form_submit_button("Enregistrer", type="primary"):
+                try:
+                    fiscal.enregistrer_params(conn, {**params, "situation": situation, "tmi": tmi,
+                                                     "taux_ir_pfu": ir, "taux_ps": ps,
+                                                     "taux_ps_av": ps_av, "taux_ir_av_8ans": av8})
+                    st.success("Paramètres enregistrés.")
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+
+
 # --- Page : import CSV ---------------------------------------------------------
 
 def page_import():
@@ -659,8 +1052,11 @@ def page_import():
         "3. Enregistrez en **CSV** puis déposez le fichier ici.\n\n"
         "Types possibles : `achat`, `vente`, `revenu` (crypto, actions), `versement`, `retrait`, "
         "`valorisation` (assurance-vie). Pour un `revenu`, remplissez la colonne `nature` : "
-        "`dividende`, `staking`, `interet` ou `autre`. Si une seule ligne contient une erreur, **rien n'est importé** : "
-        "corrigez puis recommencez."
+        "`dividende`, `staking`, `interet` ou `autre`. Pour un `achat` ou une `vente` de crypto, "
+        "la colonne `nature` vaut `euros` (par défaut) ou `crypto` s'il s'agit d'un échange "
+        "entre cryptos.\n\n"
+        "Si une seule ligne contient une erreur, **rien n'est importé** : corrigez puis "
+        "recommencez."
     )
     st.download_button("📄 Télécharger le modèle CSV", importer.MODELE_CSV.encode("utf-8-sig"),
                        "modele_operations.csv", "text/csv")
@@ -673,7 +1069,8 @@ def page_import():
                 st.write("• " + e)
         else:
             st.success(f"{n} ligne(s) importée(s).")
-    st.info("Les imports directs des exports **Kraken** et **SwissBorg** arrivent en V3.")
+    st.info("Les imports directs des exports **Kraken** et **SwissBorg** arrivent dans la "
+            "prochaine version.")
 
 
 # --- Page : paramètres ---------------------------------------------------------
@@ -715,11 +1112,13 @@ def page_parametres():
 
 PAGES = {
     "Tableau de bord": page_tableau_de_bord,
+    "Mes enveloppes": page_enveloppes,
     "Comptes et actifs": page_comptes_actifs,
     "Opérations": page_operations,
     "Valorisations assurance-vie": page_valorisations,
     "Conformité charia": page_conformite,
     "Purification": page_purification,
+    "Impôts": page_impots,
     "Import CSV": page_import,
     "Paramètres": page_parametres,
 }
