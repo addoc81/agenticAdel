@@ -7,3 +7,5 @@ gatherUsageStats = false
 [server]
 # L'application n'est accessible que depuis votre propre ordinateur.
 address = "localhost"
+# Pas de demande d'adresse e-mail au premier lancement.
+showEmailPrompt = false
