@@ -401,12 +401,24 @@ def page_operations():
     st.subheader("Ajouter une opération")
     c0, c00 = st.columns(2)
     a = choisir_actif(c0, "Actif", actifs, "actif_operation")
-    type_op = c00.selectbox("Type", db.TYPES_OPERATION[a["mode"]], format_func=str.capitalize,
-                            help="« Revenu » : dividende, récompense de staking ou intérêt reçu.")
+    av = a["mode"] == "valeur"
+    type_op = c00.selectbox(
+        "Type", db.TYPES_OPERATION[a["mode"]],
+        format_func=lambda t: "Dividende réinvesti" if av and t == "revenu" else t.capitalize(),
+        help=("« Dividende réinvesti » : dividende indiqué sur votre relevé d'assurance-vie. "
+              "Il sert seulement au calcul de la purification." if av else
+              "« Revenu » : dividende, récompense de staking ou intérêt reçu."))
     with st.form("nouvelle_operation", clear_on_submit=True):
         jour = st.date_input("Date", value=date.today(), format="DD/MM/YYYY")
         quantite, nature, frais = 0.0, None, 0.0
-        if type_op == "revenu":
+        if type_op == "revenu" and av:
+            st.caption("Le dividende est déjà compris dans la valeur du support : il ne compte "
+                       "pas comme un versement. Saisissez-le pour calculer la part à purifier.")
+            c1, c2 = st.columns(2)
+            nature = c1.selectbox("Nature", list(db.NATURES_REVENU_AV),
+                                  format_func=db.NATURES_REVENU.get)
+            montant = c2.number_input("Montant du dividende en €", min_value=0.0, format="%.2f")
+        elif type_op == "revenu":
             c1, c2, c3 = st.columns(3)
             nature = c1.selectbox("Nature du revenu", list(db.NATURES_REVENU),
                                   format_func=db.NATURES_REVENU.get)
@@ -701,6 +713,9 @@ def page_purification():
     else:
         st.info("Aucun revenu enregistré pour cette année. Ajoutez vos dividendes, récompenses "
                 "de staking et intérêts dans « Opérations » (type « Revenu »).")
+    st.caption("Assurance-vie : les dividendes ne vous sont pas versés, ils sont réinvestis. "
+               "Recopiez ceux indiqués sur votre relevé dans « Opérations » → type "
+               "« Dividende réinvesti ».")
 
     st.subheader("J'ai versé une purification")
     with st.form("nouvelle_purification", clear_on_submit=True):

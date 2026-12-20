@@ -78,6 +78,9 @@ def _appliquer_operations_valeur(pos: Position, operations):
             pos.investi_eur += op["montant_eur"]
         elif op["type"] == "retrait":
             pos.investi_eur -= op["montant_eur"]
+        elif op["type"] == "revenu":
+            # Dividende réinvesti : déjà compris dans la valeur relevée, ce n'est pas un apport.
+            pos.revenus_eur += op["montant_eur"]
 
 
 def calculer_positions(conn) -> list[Position]:

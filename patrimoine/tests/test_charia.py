@@ -7,7 +7,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core import calculs, charia, db, demo  # noqa: E402
+from core import calculs, charia, db, demo, fiscal  # noqa: E402
 
 REGLES = dict(charia.REGLES_DEFAUT)
 
@@ -155,7 +155,8 @@ def test_demo_v2(conn):
     assert statuts["Ethereum"] == "À vérifier"
     assert statuts["SwissBorg BORG"] == "Non évalué"
     b = charia.bilan_purification(conn, 2026)
-    assert b["a_purifier_eur"] == pytest.approx(40 * 0.03 + 12 + 6)  # dividende, Earn, espèces
+    # dividende, Earn, espèces, dividende réinvesti en assurance-vie (plafond prudent de 5 %)
+    assert b["a_purifier_eur"] == pytest.approx(40 * 0.03 + 12 + 6 + 30 * 0.05)
 
 
 # --- Migration d'une base V1 --------------------------------------------------------
@@ -198,3 +199,32 @@ def test_migration_depuis_une_base_v1(tmp_path):
     assert len(db.lister_operations(conn)) == 2
     assert db.lire_fiche(conn, 1)["statut_force"] == "À vérifier"
     conn.close()
+
+
+def test_dividende_reinvesti_en_assurance_vie(conn):
+    c = db.ajouter_compte(conn, "Linxea Vie", "Linxea Vie", "Assurance-vie", "2026-12-14")
+    a = db.ajouter_actif(conn, c, "iShares MSCI World Islamic", "Unité de compte", "valeur")
+    db.ajouter_operation(conn, a, "2026-12-15", "versement", 1_000)
+    db.ajouter_valorisation(conn, a, "2027-06-30", 1_060)
+    db.ajouter_operation(conn, a, "2027-06-15", "revenu", 20, nature="dividende")
+    (p,) = calculs.calculer_positions(conn)
+    # le dividende réinvesti n'est pas un apport : déjà compris dans la valeur relevée
+    assert p.investi_eur == 1_000 and p.valeur_eur == 1_060 and p.revenus_eur == 20
+    assert calculs.apports_cumules(conn)[-1][1] == 1_000
+    # ni imposable à part : l'assurance-vie n'est imposée qu'au retrait
+    assert fiscal.revenus_annee(conn, 2027)["dividendes_eur"] == 0
+
+    def ligne(reponses):
+        charia.enregistrer_fiche(conn, a, "fonds", reponses)
+        (l,) = charia.lignes_purification(conn, 2027)
+        return l
+
+    l = ligne({"certifie": "oui"})
+    assert l.taux_pct is None and "purifie" in l.explication  # à déterminer
+    l = ligne({"certifie": "oui", "purifie_par_le_fonds": "non"})
+    assert l.taux_pct == 5 and l.a_purifier_eur == pytest.approx(1)
+    l = ligne({"certifie": "oui", "purifie_par_le_fonds": "non", "ratio_revenus": 2})
+    assert l.a_purifier_eur == pytest.approx(0.4)
+    l = ligne({"certifie": "oui", "purifie_par_le_fonds": "oui", "ratio_revenus": 2})
+    assert l.taux_pct == 0 and l.a_purifier_eur == 0
+    assert db.lister_actifs(conn)[0]["statut_charia"] == "Conforme"

@@ -101,6 +101,8 @@ def charger_demo(conn, aujourd_hui: date | None = None):
     db.ajouter_operation(conn, fonds_euros, il_y_a(9 * 365), "versement", 3_000.0)
     db.ajouter_operation(conn, hsbc, il_y_a(400), "versement", 3_000.0)
     db.ajouter_valorisation(conn, hsbc, il_y_a(5), 3_240.0)
+    db.ajouter_operation(conn, msci, il_y_a(60), "revenu", 30.0, nature="dividende",
+                         note="Dividende réinvesti (relevé)")
     db.ajouter_valorisation(conn, msci, il_y_a(90), 7_650.0)
     db.ajouter_valorisation(conn, msci, il_y_a(5), 7_980.0)
     db.ajouter_valorisation(conn, fonds_euros, il_y_a(5), 3_105.0)
@@ -114,7 +116,7 @@ def charger_demo(conn, aujourd_hui: date | None = None):
         sol: ("crypto", {"activite_interdite": "non", "rendement_interet": "non", "utilite": "oui"}),
         usdc: ("crypto", {"activite_interdite": "non", "rendement_interet": "oui",
                           "utilite": "oui", "reserves_interet": "oui"}),
-        msci: ("fonds", {"certifie": "oui"}),
+        msci: ("fonds", {"certifie": "oui", "purifie_par_le_fonds": "non"}),
         fonds_euros: ("fonds_euros", {}),
         action: ("entreprise", {"activite": charia.AUCUNE_ACTIVITE, "ratio_dette": 22,
                                 "ratio_liquidites": 12, "ratio_revenus": 3}),

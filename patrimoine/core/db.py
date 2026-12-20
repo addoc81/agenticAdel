@@ -52,7 +52,7 @@ SOURCES_PRIX = {
 
 TYPES_OPERATION = {
     "quantite": ["achat", "vente", "revenu"],
-    "valeur": ["versement", "retrait"],
+    "valeur": ["versement", "retrait", "revenu"],  # revenu : dividende réinvesti
 }
 
 # Nature d'un revenu : sert au calcul de la purification.
@@ -62,6 +62,8 @@ NATURES_REVENU = {
     "interet": "Intérêt (Earn, prêt, rendement)",
     "autre": "Autre revenu",
 }
+# Assurance-vie : le revenu n'est pas versé, il est réinvesti dans le support.
+NATURES_REVENU_AV = ("dividende", "autre")
 
 # Pour un achat de crypto : seul l'argent réellement dépensé (en euros) entre dans le
 # « prix total d'acquisition » fiscal. Un achat payé avec une autre crypto est un échange.

@@ -166,8 +166,14 @@ La part non conforme de vos revenus est à donner en aumône. Ce n'est pas la za
 | Intérêt (Earn, prêt…) | 100 % |
 | Revenu d'un actif « Non conforme » | 100 % |
 | Dividende | % de revenus non conformes de l'entreprise (renseigné dans sa fiche) |
-| Dividende d'un fonds certifié | 0 % par défaut (le fonds purifie en principe lui-même : vérifiez) |
+| Dividende d'un fonds qui purifie lui-même | 0 % (réponse « Oui » dans sa fiche) |
+| Dividende d'un fonds certifié qui ne purifie pas | Son % s'il est connu, sinon 5 % (estimation prudente, réglable dans « Mes règles ») |
 | Staking | Selon votre règle (à vérifier / 0 % / 100 %) |
+
+**Assurance-vie** : les dividendes ne vous sont pas versés, ils sont réinvestis dans le
+support. Recopiez ceux indiqués sur votre relevé dans « Opérations » → type
+**« Dividende réinvesti »**. Ils servent seulement à la purification : ils ne comptent ni comme
+un versement, ni comme un revenu imposable (l'assurance-vie n'est imposée qu'au retrait).
 
 Le menu « Purification » affiche, année par année : revenus perçus, montant à purifier,
 versements déjà faits et **reste à purifier**. Enregistrez chaque don avec « J'ai versé une

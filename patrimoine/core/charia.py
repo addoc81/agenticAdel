@@ -85,6 +85,10 @@ QUESTIONS = {
          "choix", "Inutile si le fonds est certifié."),
         ("ratio_revenus", "Revenus non conformes du fonds (%), si connu", "pourcentage",
          "Facultatif : sert au calcul de la purification des dividendes."),
+        ("purifie_par_le_fonds", "Le fonds purifie-t-il lui-même ses revenus (dons faits par "
+         "le fonds) ?", "choix",
+         "Voir la rubrique « purification » du rapport annuel ou du prospectus. Si oui, il n'y a "
+         "rien à purifier sur ses dividendes."),
     ],
     "fonds_euros": [],
     "crypto": [
@@ -289,12 +293,20 @@ def _taux_purification(nature, fiche, statut, regles):
             return 100.0, "Staking assimilé à un intérêt (vos règles)."
         return None, "Staking : traitement à choisir dans « Mes règles »."
     if nature == "dividende":
-        ratio = (fiche or {}).get("reponses", {}).get("ratio_revenus")
+        reponses = (fiche or {}).get("reponses", {})
+        if reponses.get("purifie_par_le_fonds") == OUI:
+            return 0.0, "Le fonds purifie lui-même ses revenus : rien à purifier."
+        ratio = reponses.get("ratio_revenus")
         if ratio not in (None, ""):
             return float(ratio), f"Part de revenus non conformes de l'émetteur : {float(ratio):g} %."
-        if fiche and fiche["reponses"].get("certifie") == OUI:
-            return 0.0, "Fonds certifié : la purification est en principe gérée par le fonds " \
-                        "(vérifiez son rapport annuel)."
+        if reponses.get("certifie") == OUI:
+            if reponses.get("purifie_par_le_fonds") == NON:
+                seuil = float(regles["seuil_revenus"])
+                return seuil, (f"Fonds certifié qui ne purifie pas : estimation prudente au "
+                               f"plafond de {seuil:g} % de revenus non conformes (vos règles). "
+                               "Indiquez le vrai % dans la fiche s'il est publié.")
+            return None, ("Fonds certifié : indiquez dans sa fiche s'il purifie lui-même ses "
+                          "revenus (rapport annuel).")
         return None, "Renseignez le % de revenus non conformes dans la fiche de l'actif."
     return None, "Revenu « autre » : à évaluer vous-même."
 
