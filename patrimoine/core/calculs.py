@@ -19,6 +19,7 @@ class Position:
     quantite: float = 0.0
     investi_eur: float = 0.0          # prix de revient de ce qui est encore détenu
     plus_value_realisee_eur: float = 0.0
+    revenus_eur: float = 0.0          # dividendes, staking, intérêts reçus
     prix_unitaire_eur: float | None = None
     valeur_eur: float | None = None
     date_prix: str | None = None
@@ -61,6 +62,10 @@ def _appliquer_operations_quantite(pos: Position, operations):
             pos.plus_value_realisee_eur += op["montant_eur"] - op["frais_eur"] - cout_sorti
             pos.investi_eur -= cout_sorti
             pos.quantite -= q
+        elif op["type"] == "revenu":
+            # Jetons reçus (staking…) : ajoutés à la quantité avec un coût nul.
+            pos.quantite += op["quantite"]
+            pos.revenus_eur += op["montant_eur"]
     if abs(pos.quantite) < 1e-12:
         pos.quantite = 0.0
         pos.investi_eur = 0.0
@@ -122,6 +127,7 @@ def totaux(positions: list[Position]) -> dict:
         "plus_value_latente_eur": valeur - investi,
         "performance_pct": (valeur / investi - 1) * 100 if investi > 0 else None,
         "plus_value_realisee_eur": sum(p.plus_value_realisee_eur for p in positions),
+        "revenus_eur": sum(p.revenus_eur for p in positions),
         "nb_sans_valeur": sum(1 for p in positions if p.valeur_eur is None and
                               (p.quantite > 0 or p.investi_eur > 0)),
     }
@@ -160,8 +166,10 @@ def apports_cumules(conn) -> list[tuple[str, float]]:
     for op in conn.execute("SELECT * FROM operations ORDER BY date, id").fetchall():
         if op["type"] in ("achat", "versement"):
             cumul += op["montant_eur"] + op["frais_eur"]
-        else:
+        elif op["type"] in ("vente", "retrait"):
             cumul -= op["montant_eur"] - op["frais_eur"]
+        else:
+            continue  # un revenu n'est pas de l'argent investi
         if points and points[-1][0] == op["date"]:
             points[-1] = (op["date"], cumul)
         else:

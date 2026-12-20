@@ -1,16 +1,32 @@
 """Base de données locale (un simple fichier SQLite sur votre disque)."""
 
+import json
 import sqlite3
 from pathlib import Path
 
 DOSSIER_DONNEES = Path(__file__).resolve().parent.parent / "donnees"
 CHEMIN_DB = DOSSIER_DONNEES / "patrimoine.db"
 
-PLATEFORMES = ["Kraken", "SwissBorg", "Linxea Vie", "OKX", "Ledger", "Banque", "Autre"]
+PLATEFORMES = ["Kraken", "SwissBorg", "Linxea Vie", "OKX", "Ledger", "Courtier", "Banque", "Autre"]
 TYPES_COMPTE = ["Crypto", "Assurance-vie", "Compte bancaire", "Portefeuille personnel", "Autre"]
 CATEGORIES = ["Crypto", "Or tokenisé", "Stablecoin", "ETF", "Action",
               "Unité de compte", "Fonds euros", "Liquidités", "Autre"]
 STATUTS_CHARIA = ["Non évalué", "Conforme", "À vérifier", "Non conforme"]
+
+# Type de fiche de conformité proposé par défaut selon la catégorie de l'actif.
+TYPES_ANALYSE = {
+    "entreprise": "Action d'entreprise (filtres AAOIFI)",
+    "fonds": "Fonds / ETF / unité de compte",
+    "fonds_euros": "Fonds euros d'assurance-vie",
+    "crypto": "Crypto-actif",
+    "liquidites": "Liquidités",
+    "libre": "Autre (statut saisi à la main)",
+}
+TYPE_ANALYSE_PAR_CATEGORIE = {
+    "Crypto": "crypto", "Or tokenisé": "crypto", "Stablecoin": "crypto",
+    "ETF": "fonds", "Unité de compte": "fonds", "Action": "entreprise",
+    "Fonds euros": "fonds_euros", "Liquidités": "liquidites", "Autre": "libre",
+}
 
 # mode "quantite" : valeur = quantité × prix (crypto, ETF…)
 # mode "valeur"   : on saisit directement la valeur (supports d'assurance-vie)
@@ -18,8 +34,16 @@ MODES = {"quantite": "Quantité × prix", "valeur": "Valeur saisie (assurance-vi
 SOURCES_PRIX = {"coingecko": "Automatique (CoinGecko)", "manuel": "Saisi à la main"}
 
 TYPES_OPERATION = {
-    "quantite": ["achat", "vente"],
+    "quantite": ["achat", "vente", "revenu"],
     "valeur": ["versement", "retrait"],
+}
+
+# Nature d'un revenu : sert au calcul de la purification.
+NATURES_REVENU = {
+    "dividende": "Dividende",
+    "staking": "Récompense de staking",
+    "interet": "Intérêt (Earn, prêt, rendement)",
+    "autre": "Autre revenu",
 }
 
 SCHEMA = """
@@ -47,11 +71,12 @@ CREATE TABLE IF NOT EXISTS operations (
     id          INTEGER PRIMARY KEY,
     actif_id    INTEGER NOT NULL REFERENCES actifs(id) ON DELETE CASCADE,
     date        TEXT NOT NULL,
-    type        TEXT NOT NULL CHECK (type IN ('achat', 'vente', 'versement', 'retrait')),
+    type        TEXT NOT NULL CHECK (type IN ('achat', 'vente', 'versement', 'retrait', 'revenu')),
     quantite    REAL NOT NULL DEFAULT 0,
     montant_eur REAL NOT NULL,
     frais_eur   REAL NOT NULL DEFAULT 0,
-    note        TEXT
+    note        TEXT,
+    nature      TEXT
 );
 CREATE TABLE IF NOT EXISTS valorisations (
     id          INTEGER PRIMARY KEY,
@@ -69,6 +94,21 @@ CREATE TABLE IF NOT EXISTS meta (
     cle    TEXT PRIMARY KEY,
     valeur TEXT
 );
+CREATE TABLE IF NOT EXISTS conformite (
+    actif_id      INTEGER PRIMARY KEY REFERENCES actifs(id) ON DELETE CASCADE,
+    type_analyse  TEXT NOT NULL,
+    reponses      TEXT NOT NULL DEFAULT '{}',
+    statut_force  TEXT,
+    justification TEXT,
+    source        TEXT,
+    date_maj      TEXT
+);
+CREATE TABLE IF NOT EXISTS purifications (
+    id          INTEGER PRIMARY KEY,
+    date        TEXT NOT NULL,
+    montant_eur REAL NOT NULL,
+    note        TEXT
+);
 """
 
 
@@ -78,9 +118,58 @@ def connecter(chemin: Path | str = CHEMIN_DB) -> sqlite3.Connection:
         Path(chemin).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(chemin, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    _migrer_operations(conn)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.executescript(SCHEMA)
+    _migrer_statuts_v1(conn)
     return conn
+
+
+def _migrer_operations(conn):
+    """Base créée en V1 : la table des opérations n'accepte pas encore les « revenus »."""
+    ligne = conn.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'operations'"
+    ).fetchone()
+    if ligne is None or "'revenu'" in ligne["sql"]:
+        return
+    conn.executescript("""
+        PRAGMA foreign_keys = OFF;
+        BEGIN;
+        ALTER TABLE operations RENAME TO operations_v1;
+        CREATE TABLE operations (
+            id          INTEGER PRIMARY KEY,
+            actif_id    INTEGER NOT NULL REFERENCES actifs(id) ON DELETE CASCADE,
+            date        TEXT NOT NULL,
+            type        TEXT NOT NULL CHECK (type IN ('achat', 'vente', 'versement', 'retrait', 'revenu')),
+            quantite    REAL NOT NULL DEFAULT 0,
+            montant_eur REAL NOT NULL,
+            frais_eur   REAL NOT NULL DEFAULT 0,
+            note        TEXT,
+            nature      TEXT
+        );
+        INSERT INTO operations (id, actif_id, date, type, quantite, montant_eur, frais_eur, note)
+            SELECT id, actif_id, date, type, quantite, montant_eur, frais_eur, note FROM operations_v1;
+        DROP TABLE operations_v1;
+        COMMIT;
+    """)
+
+
+def _migrer_statuts_v1(conn):
+    """En V1, le statut charia était saisi à la main : on le conserve comme « statut imposé »."""
+    if lire_meta(conn, "migration_v2") == "1":
+        return
+    for a in conn.execute(
+        """SELECT a.id, a.categorie, a.statut_charia FROM actifs a
+           LEFT JOIN conformite c ON c.actif_id = a.id
+           WHERE c.actif_id IS NULL AND a.statut_charia != 'Non évalué'"""
+    ).fetchall():
+        conn.execute(
+            """INSERT INTO conformite (actif_id, type_analyse, statut_force, justification)
+               VALUES (?, ?, ?, ?)""",
+            (a["id"], TYPE_ANALYSE_PAR_CATEGORIE.get(a["categorie"], "libre"),
+             a["statut_charia"], "Statut déclaré à la main dans la V1."),
+        )
+    ecrire_meta(conn, "migration_v2", "1")
 
 
 def lire_meta(conn, cle, defaut=None):
@@ -159,7 +248,7 @@ def supprimer_actif(conn, actif_id):
 # --- Opérations --------------------------------------------------------------
 
 def ajouter_operation(conn, actif_id, date, type_op, montant_eur, quantite=0.0,
-                      frais_eur=0.0, note=None) -> int:
+                      frais_eur=0.0, note=None, nature=None) -> int:
     actif = conn.execute("SELECT mode FROM actifs WHERE id = ?", (actif_id,)).fetchone()
     if actif is None:
         raise ValueError("Actif introuvable.")
@@ -170,12 +259,19 @@ def ajouter_operation(conn, actif_id, date, type_op, montant_eur, quantite=0.0,
         )
     if montant_eur < 0 or quantite < 0 or frais_eur < 0:
         raise ValueError("Les montants et quantités doivent être positifs.")
-    if actif["mode"] == "quantite" and quantite <= 0:
+    if type_op in ("achat", "vente") and quantite <= 0:
         raise ValueError("Indiquez une quantité supérieure à zéro.")
+    if type_op == "revenu":
+        if nature not in NATURES_REVENU:
+            raise ValueError("Précisez la nature du revenu (dividende, staking, intérêt…).")
+        if montant_eur <= 0:
+            raise ValueError("Indiquez la valeur du revenu reçu, en euros.")
+    else:
+        nature = None
     cur = conn.execute(
-        """INSERT INTO operations (actif_id, date, type, quantite, montant_eur, frais_eur, note)
-           VALUES (?, ?, ?, ?, ?, ?, ?)""",
-        (actif_id, str(date), type_op, quantite, montant_eur, frais_eur, note),
+        """INSERT INTO operations (actif_id, date, type, quantite, montant_eur, frais_eur, note, nature)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+        (actif_id, str(date), type_op, quantite, montant_eur, frais_eur, note, nature),
     )
     conn.commit()
     return cur.lastrowid
@@ -239,6 +335,65 @@ def lire_prix(conn):
 # --- Tout effacer ------------------------------------------------------------
 
 def tout_effacer(conn):
-    for table in ("operations", "valorisations", "actifs", "comptes", "prix", "meta"):
+    for table in ("conformite", "purifications", "operations", "valorisations", "actifs",
+                  "comptes", "prix", "meta"):
         conn.execute(f"DELETE FROM {table}")
+    conn.commit()
+    ecrire_meta(conn, "migration_v2", "1")  # base vide : rien à migrer
+
+
+# --- Fiches de conformité ----------------------------------------------------
+
+def lire_fiche(conn, actif_id):
+    ligne = conn.execute("SELECT * FROM conformite WHERE actif_id = ?", (actif_id,)).fetchone()
+    if ligne is None:
+        return None
+    fiche = dict(ligne)
+    fiche["reponses"] = json.loads(fiche["reponses"] or "{}")
+    return fiche
+
+
+def enregistrer_fiche(conn, actif_id, type_analyse, reponses, statut_force=None,
+                      justification=None, source=None, date_maj=None):
+    if type_analyse not in TYPES_ANALYSE:
+        raise ValueError("Type d'analyse inconnu.")
+    if statut_force is not None and statut_force not in STATUTS_CHARIA:
+        raise ValueError("Statut inconnu.")
+    if statut_force and not (justification or "").strip():
+        raise ValueError("Expliquez pourquoi vous imposez ce statut (ex. avis d'un savant, "
+                         "attestation du fonds…).")
+    conn.execute(
+        """INSERT OR REPLACE INTO conformite
+           (actif_id, type_analyse, reponses, statut_force, justification, source, date_maj)
+           VALUES (?, ?, ?, ?, ?, ?, ?)""",
+        (actif_id, type_analyse, json.dumps(reponses, ensure_ascii=False), statut_force,
+         (justification or "").strip() or None, (source or "").strip() or None,
+         str(date_maj) if date_maj else None),
+    )
+    conn.commit()
+
+
+def supprimer_fiche(conn, actif_id):
+    conn.execute("DELETE FROM conformite WHERE actif_id = ?", (actif_id,))
+    conn.commit()
+
+
+# --- Purifications versées ---------------------------------------------------
+
+def ajouter_purification(conn, date, montant_eur, note=None) -> int:
+    if montant_eur <= 0:
+        raise ValueError("Le montant doit être supérieur à zéro.")
+    cur = conn.execute("INSERT INTO purifications (date, montant_eur, note) VALUES (?, ?, ?)",
+                       (str(date), montant_eur, note))
+    conn.commit()
+    return cur.lastrowid
+
+
+def lister_purifications(conn):
+    return [dict(r) for r in conn.execute(
+        "SELECT * FROM purifications ORDER BY date DESC, id DESC").fetchall()]
+
+
+def supprimer_purification(conn, purification_id):
+    conn.execute("DELETE FROM purifications WHERE id = ?", (purification_id,))
     conn.commit()

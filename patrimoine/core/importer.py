@@ -6,15 +6,17 @@ from datetime import datetime
 
 from . import db
 
-COLONNES = ["compte", "actif", "date", "type", "quantite", "montant_eur", "frais_eur", "note"]
-TYPES_ACCEPTES = {"achat", "vente", "versement", "retrait", "valorisation"}
+COLONNES = ["compte", "actif", "date", "type", "quantite", "montant_eur", "frais_eur", "note",
+            "nature"]
+TYPES_ACCEPTES = {"achat", "vente", "versement", "retrait", "valorisation", "revenu"}
 
 MODELE_CSV = (
-    "compte;actif;date;type;quantite;montant_eur;frais_eur;note\n"
-    "Kraken;Bitcoin;15/01/2026;achat;0,0025;200;0,5;DCA janvier\n"
-    "Kraken;Bitcoin;15/02/2026;achat;0,0026;200;0,5;DCA février\n"
-    "Linxea Vie;Fonds euros;01/03/2026;versement;;1000;;\n"
-    "Linxea Vie;Fonds euros;31/03/2026;valorisation;;1012,40;;valeur lue sur le relevé\n"
+    "compte;actif;date;type;quantite;montant_eur;frais_eur;note;nature\n"
+    "Kraken;Bitcoin;15/01/2026;achat;0,0025;200;0,5;DCA janvier;\n"
+    "Kraken;Bitcoin;15/02/2026;achat;0,0026;200;0,5;DCA février;\n"
+    "Kraken;Bitcoin;28/02/2026;revenu;0,00001;0,85;;récompense;staking\n"
+    "Linxea Vie;Fonds euros;01/03/2026;versement;;1000;;;\n"
+    "Linxea Vie;Fonds euros;31/03/2026;valorisation;;1012,40;;valeur lue sur le relevé;\n"
 )
 
 
@@ -89,18 +91,22 @@ def importer_csv(conn, contenu: bytes) -> tuple[int, list[str]]:
             frais = _nombre(ligne.get("frais_eur", ""), "frais_eur")
             if min(quantite, montant, frais) < 0:
                 raise ValueError("les montants doivent être positifs.")
-            if actif["mode"] == "quantite" and quantite <= 0:
+            if type_op in ("achat", "vente") and quantite <= 0:
                 raise ValueError("quantité manquante.")
+            nature = (ligne.get("nature") or "").lower() or None
+            if type_op == "revenu" and nature not in db.NATURES_REVENU:
+                raise ValueError("pour un revenu, indiquez la nature : "
+                                 + ", ".join(db.NATURES_REVENU) + ".")
             a_importer.append((actif["id"], _date(ligne["date"]), type_op, quantite, montant,
-                               frais, ligne.get("note") or None))
+                               frais, ligne.get("note") or None, nature))
         except ValueError as e:
             erreurs.append(f"Ligne {n} : {e}")
 
     if erreurs:
         return 0, erreurs
-    for actif_id, d, type_op, quantite, montant, frais, note in a_importer:
+    for actif_id, d, type_op, quantite, montant, frais, note, nature in a_importer:
         if type_op == "valorisation":
             db.ajouter_valorisation(conn, actif_id, d, montant)
         else:
-            db.ajouter_operation(conn, actif_id, d, type_op, montant, quantite, frais, note)
+            db.ajouter_operation(conn, actif_id, d, type_op, montant, quantite, frais, note, nature)
     return len(a_importer), []

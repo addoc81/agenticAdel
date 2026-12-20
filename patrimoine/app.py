@@ -1,4 +1,4 @@
-"""Mon Patrimoine — tableau de bord personnel (V1).
+"""Mon Patrimoine — tableau de bord personnel (V2).
 
 Lancement : double-cliquez sur « lancer.bat » (Windows), ou tapez :
     streamlit run app.py
@@ -10,7 +10,7 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from core import calculs, db, demo, importer, prix
+from core import calculs, charia, db, demo, importer, prix
 
 st.set_page_config(page_title="Mon Patrimoine", page_icon="📊", layout="wide")
 
@@ -32,6 +32,7 @@ def qte(x) -> str:
     return f"{x:,.8f}".rstrip("0").rstrip(".").replace(",", "\u202f").replace(".", ",")
 
 
+ICONES_STATUT = {"Conforme": "🟢", "À vérifier": "🟡", "Non conforme": "🔴", "Non évalué": "⚪"}
 COULEURS_CHARIA = {"Conforme": "#2e7d32", "À vérifier": "#f9a825",
                    "Non conforme": "#c62828", "Non évalué": "#9e9e9e"}
 
@@ -42,6 +43,20 @@ def connexion():
 
 
 conn = connexion()
+
+
+def choisir_actif(conteneur, libelle, actifs, cle):
+    """Menu de choix d'un actif. Les options sont les identifiants (stables) : le choix reste
+    le même après un enregistrement, même si le nom ou le statut de l'actif change."""
+    par_id = {a["id"]: a for a in actifs}
+
+    def nommer(i):
+        a = par_id[i]
+        return f"{a['compte']} — {a['nom']}"
+
+    if st.session_state.get(cle) not in par_id:
+        st.session_state.pop(cle, None)
+    return par_id[conteneur.selectbox(libelle, list(par_id), format_func=nommer, key=cle)]
 
 
 def camembert(donnees: dict, titre: str, couleurs=None):
@@ -65,7 +80,7 @@ st.sidebar.title("📊 Mon Patrimoine")
 page = st.sidebar.radio(
     "Menu",
     ["Tableau de bord", "Comptes et actifs", "Opérations", "Valorisations assurance-vie",
-     "Import CSV", "Paramètres"],
+     "Conformité charia", "Purification", "Import CSV", "Paramètres"],
 )
 st.sidebar.caption("Vos données restent sur votre ordinateur "
                    f"(fichier `{db.CHEMIN_DB.name}` dans le dossier `donnees`).")
@@ -127,14 +142,21 @@ def page_tableau_de_bord():
                    "depuis le début du trimestre en cours.")
 
     part = calculs.part_conforme_pct(positions)
-    c5, c6, c7, _ = st.columns(4)
+    purif = charia.bilan_purification(conn, aujourd_hui.year)
+    c5, c6, c7, c8 = st.columns(4)
     c5.metric("Investi cette année",
               eur(calculs.investi_depuis(conn, date(aujourd_hui.year, 1, 1)), 0))
     c6.metric("Plus-values réalisées", eur(t["plus_value_realisee_eur"], 0),
               help="Gains (ou pertes) déjà encaissés lors de vos ventes.")
     c7.metric("Part « Conforme »", "—" if part is None else f"{part:.0f} %".replace(".", ","),
-              help="Part du patrimoine dont vous avez marqué le statut « Conforme ». "
-                   "Le moteur de règles automatique arrive en V2.")
+              help="Part de la valeur du patrimoine jugée « Conforme » par le moteur de règles "
+                   "(ou par un statut que vous avez imposé). Détail : page « Conformité charia ».")
+    c8.metric(f"Reste à purifier ({aujourd_hui.year})", eur(purif["reste_eur"]),
+              help="Part des revenus de l'année (dividendes, intérêts…) à donner en aumône, "
+                   "moins ce que vous avez déjà versé. Détail : page « Purification ».")
+    if purif["nb_a_determiner"]:
+        st.caption(f"⚠️ {purif['nb_a_determiner']} revenu(s) dont la part à purifier reste à "
+                   "déterminer : voir la page « Purification ».")
 
     if t["nb_sans_valeur"]:
         st.warning(f"{t['nb_sans_valeur']} actif(s) sans valeur connue : ils ne sont pas comptés "
@@ -146,7 +168,7 @@ def page_tableau_de_bord():
     with g2:
         camembert(calculs.repartition(positions, "plateforme"), "Par plateforme")
     with g3:
-        camembert(calculs.repartition(positions, "statut_charia"), "Statut charia (déclaré)",
+        camembert(calculs.repartition(positions, "statut_charia"), "Statut charia",
                   COULEURS_CHARIA)
 
     st.subheader("Mes positions")
@@ -232,8 +254,8 @@ def page_comptes_actifs():
                                       placeholder="laisser vide = deviné d'après le symbole")
                 prix_manuel = st.number_input("Prix unitaire en € (si saisi à la main)",
                                               min_value=0.0, value=0.0, format="%.6f")
-            statut = st.selectbox("Statut charia (votre évaluation)", db.STATUTS_CHARIA)
             note = st.text_input("Note (facultatif)")
+            st.caption("Le statut charia se renseigne ensuite dans la page « Conformité charia ».")
             if st.form_submit_button("Créer l'actif", type="primary"):
                 if not nom.strip():
                     st.error("Donnez un nom à l'actif.")
@@ -246,7 +268,7 @@ def page_comptes_actifs():
                             st.stop()
                     try:
                         db.ajouter_actif(conn, compte["id"], nom, categorie, mode, symbole, source,
-                                         cg_id, prix_manuel or None, statut, note or None)
+                                         cg_id, prix_manuel or None, note=note or None)
                         st.success("Actif créé.")
                         st.rerun()
                     except Exception:
@@ -264,13 +286,10 @@ def page_comptes_actifs():
         } for a in actifs]), hide_index=True, width="stretch")
 
         st.subheader("Modifier un actif")
-        a = st.selectbox("Actif", actifs, format_func=lambda a: f"{a['compte']} — {a['nom']}")
+        a = choisir_actif(st, "Actif", actifs, "actif_a_modifier")
         with st.form(f"modifier_{a['id']}"):
-            c1, c2 = st.columns(2)
-            statut = c1.selectbox("Statut charia", db.STATUTS_CHARIA,
-                                  index=db.STATUTS_CHARIA.index(a["statut_charia"]))
-            note = c2.text_input("Note", value=a["note"] or "")
-            champs = {"statut_charia": statut, "note": note or None}
+            note = st.text_input("Note", value=a["note"] or "")
+            champs = {"note": note or None}
             if a["mode"] == "quantite":
                 c3, c4, c5 = st.columns(3)
                 src = c3.selectbox("Prix", list(db.SOURCES_PRIX), format_func=db.SOURCES_PRIX.get,
@@ -308,14 +327,22 @@ def page_operations():
         return
 
     st.subheader("Ajouter une opération")
-    a = st.selectbox("Actif", actifs, format_func=lambda a: f"{a['compte']} — {a['nom']}")
+    c0, c00 = st.columns(2)
+    a = choisir_actif(c0, "Actif", actifs, "actif_operation")
+    type_op = c00.selectbox("Type", db.TYPES_OPERATION[a["mode"]], format_func=str.capitalize,
+                            help="« Revenu » : dividende, récompense de staking ou intérêt reçu.")
     with st.form("nouvelle_operation", clear_on_submit=True):
-        types = db.TYPES_OPERATION[a["mode"]]
-        c1, c2 = st.columns(2)
-        jour = c1.date_input("Date", value=date.today(), format="DD/MM/YYYY")
-        type_op = c2.selectbox("Type", types, format_func=str.capitalize)
-        quantite = 0.0
-        if a["mode"] == "quantite":
+        jour = st.date_input("Date", value=date.today(), format="DD/MM/YYYY")
+        quantite, nature, frais = 0.0, None, 0.0
+        if type_op == "revenu":
+            c1, c2, c3 = st.columns(3)
+            nature = c1.selectbox("Nature du revenu", list(db.NATURES_REVENU),
+                                  format_func=db.NATURES_REVENU.get)
+            montant = c2.number_input("Valeur reçue en €", min_value=0.0, format="%.2f")
+            quantite = c3.number_input(f"Jetons reçus ({a['symbole'] or 'unités'}), si payé en jetons",
+                                       min_value=0.0, format="%.8f",
+                                       help="Laissez 0 pour un dividende versé en euros.")
+        elif a["mode"] == "quantite":
             c3, c4, c5 = st.columns(3)
             quantite = c3.number_input(f"Quantité ({a['symbole'] or 'unités'})",
                                        min_value=0.0, format="%.8f")
@@ -330,7 +357,7 @@ def page_operations():
         if st.form_submit_button("Ajouter", type="primary"):
             try:
                 db.ajouter_operation(conn, a["id"], jour.isoformat(), type_op, montant, quantite,
-                                     frais, note or None)
+                                     frais, note or None, nature)
                 st.success("Opération ajoutée.")
                 st.rerun()
             except ValueError as e:
@@ -341,7 +368,9 @@ def page_operations():
         st.subheader("Historique")
         df = pd.DataFrame([{
             "N°": o["id"], "Date": pd.to_datetime(o["date"]).strftime("%d/%m/%Y"),
-            "Compte": o["compte"], "Actif": o["actif"], "Type": o["type"].capitalize(),
+            "Compte": o["compte"], "Actif": o["actif"],
+            "Type": (f"Revenu — {db.NATURES_REVENU.get(o['nature'], '?').split(' (')[0].lower()}"
+                     if o["type"] == "revenu" else o["type"].capitalize()),
             "Quantité": qte(o["quantite"]) if o["mode"] == "quantite" else "",
             "Montant": eur(o["montant_eur"]), "Frais": eur(o["frais_eur"]),
             "Note": o["note"] or "",
@@ -397,6 +426,227 @@ def page_valorisations():
                 st.rerun()
 
 
+# --- Page : conformité charia ------------------------------------------------
+
+LIBELLES_REPONSE = {"inconnu": "Je ne sais pas", "oui": "Oui", "non": "Non"}
+SANS_STATUT_IMPOSE = "— Calculé automatiquement —"
+ORDRE_PROBLEMES = ["Non conforme", "À vérifier", "Non évalué", "Conforme"]
+NON_RENSEIGNE = "— Non renseigné —"
+
+
+def page_conformite():
+    st.title("Conformité charia")
+    st.caption("L'application applique **vos** règles aux informations que vous renseignez. "
+               "Elle ne rend aucun avis religieux : en cas de doute, demandez à une personne "
+               "qualifiée, puis imposez le statut en notant sa réponse.")
+    actifs = db.lister_actifs(conn)
+    if not actifs:
+        st.info("Créez d'abord vos actifs dans « Comptes et actifs ».")
+        return
+    regles = charia.lire_regles(conn)
+    vue, analyse, onglet_regles = st.tabs(["Vue d'ensemble", "Analyser un actif", "Mes règles"])
+
+    with vue:
+        verdicts = [(a, charia.evaluer_actif(conn, a, regles)) for a in actifs]
+        positions = {p.actif_id: p for p in calculs.calculer_positions(conn)}
+        cols = st.columns(5)
+        for col, statut in zip(cols, db.STATUTS_CHARIA[1:] + ["Non évalué"]):
+            n = sum(1 for _, v in verdicts if v.statut == statut)
+            col.metric(f"{ICONES_STATUT[statut]} {statut}", n)
+        part = calculs.part_conforme_pct(list(positions.values()))
+        cols[4].metric("Part conforme (valeur)",
+                       "—" if part is None else f"{part:.0f} %".replace(".", ","))
+        st.dataframe(pd.DataFrame([{
+            "Statut": f"{ICONES_STATUT[v.statut]} {v.statut}",
+            "Actif": a["nom"], "Compte": a["compte"],
+            "Valeur": eur(positions[a["id"]].valeur_eur, 0),
+            "Origine": v.origine.capitalize(),
+            "Points à voir": v.resume,
+        } for a, v in sorted(verdicts, key=lambda av: ORDRE_PROBLEMES.index(av[1].statut))]),
+            hide_index=True, width="stretch")
+        st.caption(f"Référentiel : {regles['referentiel']} — dette ≤ {regles['seuil_dette']:g} %, "
+                   f"liquidités à intérêt ≤ {regles['seuil_liquidites']:g} %, "
+                   f"revenus non conformes ≤ {regles['seuil_revenus']:g} %.")
+
+    with analyse:
+        c1, c2 = st.columns(2)
+        a = choisir_actif(c1, "Actif à analyser", actifs, "actif_a_analyser")
+        fiche = db.lire_fiche(conn, a["id"]) or {}
+        type_defaut = fiche.get("type_analyse") or db.TYPE_ANALYSE_PAR_CATEGORIE.get(
+            a["categorie"], "libre")
+        type_analyse = c2.selectbox("Type de fiche", list(db.TYPES_ANALYSE),
+                                    index=list(db.TYPES_ANALYSE).index(type_defaut),
+                                    format_func=db.TYPES_ANALYSE.get, key=f"type_{a['id']}")
+        anciennes = fiche.get("reponses", {}) if fiche.get("type_analyse") == type_analyse else {}
+
+        with st.form(f"fiche_{a['id']}_{type_analyse}"):
+            reponses = {}
+            questions = charia.questions_pour(type_analyse, a["categorie"])
+            if type_analyse == "fonds_euros":
+                st.info("Pas de question : selon les règles usuelles, un fonds euros n'est pas "
+                        "conforme car il est adossé à des obligations (intérêts). Si une personne "
+                        "qualifiée vous a donné un autre avis, imposez le statut ci-dessous.")
+            elif type_analyse == "libre":
+                st.info("Pas de critère automatique pour ce type d'actif : imposez le statut "
+                        "ci-dessous en expliquant pourquoi.")
+            for cle, libelle, genre, aide in questions:
+                k = f"q_{a['id']}_{type_analyse}_{cle}"
+                if genre == "choix":
+                    actuelle = anciennes.get(cle) or "inconnu"
+                    actuelle = actuelle if actuelle in charia.REPONSES else "non"
+                    reponses[cle] = st.radio(libelle, charia.REPONSES, horizontal=True,
+                                             index=charia.REPONSES.index(actuelle),
+                                             format_func=LIBELLES_REPONSE.get, help=aide or None,
+                                             key=k)
+                elif genre == "pourcentage":
+                    v = anciennes.get(cle)
+                    reponses[cle] = st.number_input(libelle, min_value=0.0, max_value=100.0,
+                                                    value=None if v in (None, "") else float(v),
+                                                    step=0.1, format="%.1f", help=aide or None,
+                                                    placeholder="non renseigné", key=k)
+                elif genre == "activite":
+                    options = [NON_RENSEIGNE, charia.AUCUNE_ACTIVITE] + charia.ACTIVITES
+                    actuelle = anciennes.get(cle) or NON_RENSEIGNE
+                    choix = st.selectbox(libelle, options, index=options.index(actuelle)
+                                         if actuelle in options else 0, help=aide or None, key=k)
+                    reponses[cle] = None if choix == NON_RENSEIGNE else choix
+            if type_analyse == "entreprise":
+                st.caption("Où trouver ces chiffres ? Les applications **Zoya** ou **Musaffa** "
+                           "les affichent pour la plupart des actions cotées.")
+
+            st.markdown("---")
+            c3, c4 = st.columns(2)
+            source = c3.text_input("Source des informations", value=fiche.get("source") or "",
+                                   placeholder="ex. Zoya, rapport annuel 2025, site du projet…")
+            options_statut = [SANS_STATUT_IMPOSE] + db.STATUTS_CHARIA
+            force = c4.selectbox("Imposer un statut (facultatif)", options_statut,
+                                 index=options_statut.index(fiche.get("statut_force") or
+                                                            SANS_STATUT_IMPOSE),
+                                 help="À utiliser si une personne qualifiée vous a donné un avis.")
+            justification = st.text_area("Justification du statut imposé",
+                                         value=fiche.get("justification") or "",
+                                         placeholder="ex. Avis de l'imam X du 12/03/2026…")
+            if st.form_submit_button("Enregistrer la fiche", type="primary"):
+                try:
+                    charia.enregistrer_fiche(
+                        conn, a["id"], type_analyse, reponses,
+                        None if force == SANS_STATUT_IMPOSE else force,
+                        justification if force != SANS_STATUT_IMPOSE else None, source)
+                    st.success("Fiche enregistrée.")
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+
+        verdict = charia.evaluer_actif(conn, a, regles)
+        st.subheader(f"Verdict : {ICONES_STATUT[verdict.statut]} {verdict.statut}")
+        if verdict.origine == "imposé":
+            st.write(f"**Statut imposé** — {verdict.justification}")
+            st.caption(f"Ce que donnerait le calcul automatique : {verdict.statut_calcule}.")
+        for c in verdict.criteres:
+            st.write(f"{charia.SYMBOLES[c.resultat]} **{c.libelle}** — {c.detail}")
+        if fiche and fiche.get("date_maj"):
+            st.caption(f"Fiche mise à jour le {fiche['date_maj']}"
+                       + (f" — source : {fiche['source']}" if fiche.get("source") else ""))
+        if fiche and st.button("Supprimer cette fiche"):
+            db.supprimer_fiche(conn, a["id"])
+            charia.recalculer_tout(conn)
+            st.rerun()
+
+    with onglet_regles:
+        st.write("Les règles appliquées à **tous** vos actifs. Les valeurs par défaut sont "
+                 "celles de la norme AAOIFI. Modifiez-les si vous suivez un autre référentiel.")
+        with st.form("regles"):
+            referentiel = st.text_input("Nom de votre référentiel", value=regles["referentiel"])
+            c1, c2, c3 = st.columns(3)
+            dette = c1.number_input("Dette à intérêt max (%)", 0.0, 100.0,
+                                    float(regles["seuil_dette"]), 1.0)
+            liquidites = c2.number_input("Liquidités à intérêt max (%)", 0.0, 100.0,
+                                         float(regles["seuil_liquidites"]), 1.0)
+            revenus = c3.number_input("Revenus non conformes max (%)", 0.0, 100.0,
+                                      float(regles["seuil_revenus"]), 0.5)
+            exclues = st.multiselect("Activités exclues", charia.ACTIVITES,
+                                     default=[x for x in regles["activites_exclues"]
+                                              if x in charia.ACTIVITES])
+            staking = st.radio("Revenus de staking", list(charia.TRAITEMENTS_STAKING),
+                               index=list(charia.TRAITEMENTS_STAKING).index(regles["staking"]),
+                               format_func=charia.TRAITEMENTS_STAKING.get)
+            if st.form_submit_button("Enregistrer mes règles", type="primary"):
+                try:
+                    charia.enregistrer_regles(conn, {
+                        "referentiel": referentiel.strip() or charia.REGLES_DEFAUT["referentiel"],
+                        "seuil_dette": dette, "seuil_liquidites": liquidites,
+                        "seuil_revenus": revenus, "activites_exclues": exclues,
+                        "staking": staking})
+                    st.success("Règles enregistrées : tous les statuts ont été recalculés.")
+                    st.rerun()
+                except ValueError as e:
+                    st.error(str(e))
+        if st.button("Revenir aux règles AAOIFI par défaut"):
+            charia.enregistrer_regles(conn, dict(charia.REGLES_DEFAUT))
+            st.rerun()
+
+
+# --- Page : purification ---------------------------------------------------------
+
+def page_purification():
+    st.title("Purification")
+    st.markdown("La **purification** consiste à donner en aumône la part non conforme de vos "
+                "revenus : intérêts reçus, part non conforme des dividendes… Ce n'est pas la "
+                "zakat, qui se calcule à part.")
+    annees = sorted({int(o["date"][:4]) for o in db.lister_operations(conn)
+                     if o["type"] == "revenu"} | {date.today().year}, reverse=True)
+    annee = st.selectbox("Année", annees)
+    b = charia.bilan_purification(conn, annee)
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Revenus perçus", eur(b["revenus_eur"]))
+    c2.metric("À purifier", eur(b["a_purifier_eur"]))
+    c3.metric("Déjà versé", eur(b["verse_eur"]))
+    c4.metric("Reste à purifier", eur(b["reste_eur"]))
+    if b["nb_a_determiner"]:
+        st.warning(f"{b['nb_a_determiner']} revenu(s) dont la part à purifier reste à déterminer "
+                   "(colonne « Taux » vide) : complétez la fiche de l'actif ou vos règles. "
+                   "Ils ne sont pas comptés dans « À purifier ».")
+
+    if b["lignes"]:
+        st.dataframe(pd.DataFrame([{
+            "Date": pd.to_datetime(l.date).strftime("%d/%m/%Y"), "Actif": l.actif,
+            "Nature": db.NATURES_REVENU.get(l.nature, l.nature),
+            "Montant": eur(l.montant_eur),
+            "Taux": "" if l.taux_pct is None else f"{l.taux_pct:g} %".replace(".", ","),
+            "À purifier": eur(l.a_purifier_eur), "Explication": l.explication,
+        } for l in b["lignes"]]), hide_index=True, width="stretch")
+    else:
+        st.info("Aucun revenu enregistré pour cette année. Ajoutez vos dividendes, récompenses "
+                "de staking et intérêts dans « Opérations » (type « Revenu »).")
+
+    st.subheader("J'ai versé une purification")
+    with st.form("nouvelle_purification", clear_on_submit=True):
+        c1, c2, c3 = st.columns(3)
+        jour = c1.date_input("Date", value=date.today(), format="DD/MM/YYYY")
+        montant = c2.number_input("Montant versé (€)", min_value=0.0, format="%.2f")
+        note = c3.text_input("Bénéficiaire (facultatif)", placeholder="ex. association…")
+        if st.form_submit_button("Enregistrer", type="primary"):
+            try:
+                db.ajouter_purification(conn, jour.isoformat(), montant, note or None)
+                st.success("Versement enregistré.")
+                st.rerun()
+            except ValueError as e:
+                st.error(str(e))
+    versements = db.lister_purifications(conn)
+    if versements:
+        st.dataframe(pd.DataFrame([{
+            "Date": pd.to_datetime(v["date"]).strftime("%d/%m/%Y"),
+            "Montant": eur(v["montant_eur"]), "Bénéficiaire": v["note"] or ""}
+            for v in versements]), hide_index=True, width="stretch")
+        with st.expander("🗑️ Supprimer un versement"):
+            v = st.selectbox("Versement", versements,
+                             format_func=lambda v: f"{v['date']} — {eur(v['montant_eur'])}")
+            if st.button("Supprimer ce versement"):
+                db.supprimer_purification(conn, v["id"])
+                st.rerun()
+
+
 # --- Page : import CSV ---------------------------------------------------------
 
 def page_import():
@@ -407,8 +657,9 @@ def page_import():
         "2. Remplissez une ligne par opération. Les colonnes `compte` et `actif` doivent "
         "correspondre **exactement** aux noms créés dans « Comptes et actifs ».\n"
         "3. Enregistrez en **CSV** puis déposez le fichier ici.\n\n"
-        "Types possibles : `achat`, `vente` (crypto), `versement`, `retrait`, `valorisation` "
-        "(assurance-vie). Si une seule ligne contient une erreur, **rien n'est importé** : "
+        "Types possibles : `achat`, `vente`, `revenu` (crypto, actions), `versement`, `retrait`, "
+        "`valorisation` (assurance-vie). Pour un `revenu`, remplissez la colonne `nature` : "
+        "`dividende`, `staking`, `interet` ou `autre`. Si une seule ligne contient une erreur, **rien n'est importé** : "
         "corrigez puis recommencez."
     )
     st.download_button("📄 Télécharger le modèle CSV", importer.MODELE_CSV.encode("utf-8-sig"),
@@ -467,6 +718,8 @@ PAGES = {
     "Comptes et actifs": page_comptes_actifs,
     "Opérations": page_operations,
     "Valorisations assurance-vie": page_valorisations,
+    "Conformité charia": page_conformite,
+    "Purification": page_purification,
     "Import CSV": page_import,
     "Paramètres": page_parametres,
 }

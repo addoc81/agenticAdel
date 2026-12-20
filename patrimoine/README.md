@@ -1,7 +1,8 @@
-# Mon Patrimoine — V1
+# Mon Patrimoine — V2
 
 Votre tableau de bord personnel : crypto (Kraken, SwissBorg, OKX…), assurance-vie Linxea Vie,
-prix de revient, plus-values, répartition, statut charia de chaque actif.
+prix de revient, plus-values, répartition, **moteur de règles de finance islamique** et
+**calcul de la purification**.
 
 **Vos données restent sur votre ordinateur.** Elles sont dans un seul fichier
 (`donnees/patrimoine.db`) qui n'est jamais envoyé sur Internet ni sur GitHub.
@@ -69,11 +70,14 @@ pour avoir l'icône sur votre bureau.
 5. **Saisir vos opérations** (menu « Opérations ») :
    - Crypto : chaque **achat** / **vente** avec la quantité, le montant en euros et les frais.
      Vous trouvez ces chiffres dans l'historique de Kraken et SwissBorg.
+   - **Revenus** : dividendes, récompenses de staking, intérêts (produits « Earn »). Indiquez
+     leur valeur en euros, et la quantité de jetons reçus s'ils sont payés en crypto.
    - Linxea : chaque **versement** / **retrait**.
    - Beaucoup d'opérations ? Utilisez le menu « Import CSV » avec le modèle Excel fourni.
 6. **Linxea, une fois par mois** (menu « Valorisations assurance-vie ») : recopiez la valeur
    de chaque support affichée sur votre espace client Linxea. 5 minutes.
 7. Sur le tableau de bord, cliquez sur **« Actualiser les prix »**.
+8. **Analysez chaque actif** dans le menu « Conformité charia » (voir ci-dessous).
 
 ---
 
@@ -87,25 +91,79 @@ pour avoir l'icône sur votre bureau.
 | **Plus-values réalisées** | Gains ou pertes **déjà encaissés** lors de vos ventes |
 | **Prix de revient unitaire** | Prix moyen payé par unité, frais compris (méthode du prix moyen pondéré) |
 | **Investi ce trimestre / cette année** | Achats + versements − ventes − retraits sur la période |
-| **Part « Conforme »** | Part du patrimoine que **vous** avez marquée « Conforme » |
-
-Le statut charia est, dans cette V1, **votre propre évaluation** actif par actif.
-L'application ne rend aucun avis religieux.
+| **Part « Conforme »** | Part de la valeur du patrimoine jugée « Conforme » |
+| **Reste à purifier** | Part non conforme des revenus de l'année, moins ce que vous avez déjà donné |
 
 ---
 
-## 4. Sauvegarde
+## 4. Conformité charia (nouveau en V2)
+
+**Principe : l'application applique VOS règles aux informations que VOUS renseignez.
+Elle ne rend aucun avis religieux.** En cas de doute, le statut est « À vérifier ».
+
+### Mes règles (onglet « Mes règles »)
+Par défaut, les règles de la norme **AAOIFI n°21** :
+- dette portant intérêt ≤ **30 %** de la capitalisation boursière ;
+- liquidités et placements à intérêt ≤ **30 %** de la capitalisation ;
+- revenus non conformes ≤ **5 %** du chiffre d'affaires ;
+- activités exclues : banque et assurance conventionnelles, alcool, porc, tabac, jeux d'argent,
+  armement, divertissement pour adultes.
+
+Vous pouvez changer chaque seuil, la liste des activités exclues, et choisir comment traiter
+le **staking** (à vérifier / conforme / à purifier). Tous les statuts sont recalculés aussitôt.
+
+### Analyser un actif (onglet « Analyser un actif »)
+Une fiche de questions selon le type d'actif :
+
+| Type | Ce qui est vérifié |
+|---|---|
+| **Action** | Activité + les 3 ratios AAOIFI (chiffres disponibles dans les applications Zoya ou Musaffa) |
+| **Fonds / ETF / unité de compte** | Fonds certifié islamique ? Sinon, composition vérifiée ? |
+| **Fonds euros** | Non conforme par nature (adossé à des obligations) |
+| **Crypto** | Activité interdite ? Détenu dans un produit à intérêt ? Utilité réelle ? Pour un stablecoin : réserves placées à intérêt ? |
+| **Liquidités** | Compte rémunéré par des intérêts ? |
+
+Résultat : ✅ critère respecté, ❌ critère non respecté, ❔ information manquante ou point débattu.
+- un seul ❌ → **Non conforme** ;
+- au moins un ❔ → **À vérifier** ;
+- tout ✅ → **Conforme**.
+
+**Imposer un statut** : si une personne qualifiée vous a donné un avis, vous pouvez imposer le
+statut. Une justification est obligatoire (ex. « Avis de l'imam X du 12/03/2026 »).
+L'application affiche toujours ce que donnerait le calcul automatique, pour comparaison.
+
+Si vous aviez saisi des statuts dans la V1, ils sont **conservés** comme statuts imposés.
+
+---
+
+## 5. Purification (nouveau en V2)
+
+La part non conforme de vos revenus est à donner en aumône. Ce n'est pas la zakat.
+
+| Revenu | Part à purifier |
+|---|---|
+| Intérêt (Earn, prêt…) | 100 % |
+| Revenu d'un actif « Non conforme » | 100 % |
+| Dividende | % de revenus non conformes de l'entreprise (renseigné dans sa fiche) |
+| Dividende d'un fonds certifié | 0 % par défaut (le fonds purifie en principe lui-même : vérifiez) |
+| Staking | Selon votre règle (à vérifier / 0 % / 100 %) |
+
+Le menu « Purification » affiche, année par année : revenus perçus, montant à purifier,
+versements déjà faits et **reste à purifier**. Enregistrez chaque don avec « J'ai versé une
+purification ».
+
+---
+
+## 6. Sauvegarde
 
 Tout est dans `donnees/patrimoine.db`. Une fois par mois : menu « Paramètres » →
 « Télécharger une copie de sauvegarde », et rangez la copie sur une clé USB ou un disque externe.
 
 ---
 
-## 5. Prochaines versions
+## 7. Prochaines versions
 
-- **V2** — Moteur de règles de finance islamique : filtres d'activité, ratios AAOIFI
-  (dette < 30 %, liquidités à intérêt < 30 %, revenus non conformes < 5 %), seuils paramétrables,
-  calcul de la purification des dividendes.
+- ~~**V2** — Moteur de règles de finance islamique et purification~~ ✅
 - **V3** — Connexion automatique Kraken (et OKX) par clé API **en lecture seule**, import
   direct des exports SwissBorg, lecture des relevés Linxea en PDF.
 - **V4** — Questions en langage naturel (« Combien ai-je investi ce trimestre ? »),

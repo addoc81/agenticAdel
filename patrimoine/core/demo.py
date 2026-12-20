@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from . import db
+from . import charia, db
 
 # Prix d'exemple (fictifs) utilisés tant que vous n'avez pas cliqué sur « Actualiser les prix ».
 PRIX_EXEMPLE = {
@@ -25,26 +25,30 @@ def charger_demo(conn, aujourd_hui: date | None = None):
     kraken = db.ajouter_compte(conn, "Kraken", "Kraken", "Crypto")
     swissborg = db.ajouter_compte(conn, "SwissBorg", "SwissBorg", "Crypto")
     linxea = db.ajouter_compte(conn, "Linxea Vie", "Linxea Vie", "Assurance-vie")
+    courtier = db.ajouter_compte(conn, "Compte-titres (exemple)", "Courtier", "Autre")
 
     btc = db.ajouter_actif(conn, kraken, "Bitcoin", "Crypto", "quantite", "BTC",
-                           "coingecko", "bitcoin", statut_charia="À vérifier")
+                           "coingecko", "bitcoin")
     eth = db.ajouter_actif(conn, kraken, "Ethereum", "Crypto", "quantite", "ETH",
-                           "coingecko", "ethereum", statut_charia="À vérifier")
+                           "coingecko", "ethereum")
     paxg = db.ajouter_actif(conn, kraken, "Or tokenisé PAXG", "Or tokenisé", "quantite", "PAXG",
-                            "coingecko", "pax-gold", statut_charia="Conforme",
+                            "coingecko", "pax-gold",
                             note="Exemple : adossé à de l'or physique.")
     borg = db.ajouter_actif(conn, swissborg, "SwissBorg BORG", "Crypto", "quantite", "BORG",
-                            "coingecko", "swissborg", statut_charia="Non évalué")
+                            "coingecko", "swissborg")
     sol = db.ajouter_actif(conn, swissborg, "Solana", "Crypto", "quantite", "SOL",
-                           "coingecko", "solana", statut_charia="À vérifier")
+                           "coingecko", "solana")
     usdc = db.ajouter_actif(conn, swissborg, "USDC", "Stablecoin", "quantite", "USDC",
-                            "coingecko", "usd-coin", statut_charia="À vérifier",
+                            "coingecko", "usd-coin",
                             note="Exemple : attention aux produits de rendement (intérêts).")
     msci = db.ajouter_actif(conn, linxea, "UC MSCI World Islamic (exemple)", "Unité de compte",
-                            "valeur", statut_charia="Conforme")
+                            "valeur")
     fonds_euros = db.ajouter_actif(conn, linxea, "Fonds euros (exemple)", "Fonds euros", "valeur",
-                                   statut_charia="Non conforme",
                                    note="Exemple : adossé à des obligations (intérêts).")
+
+    action = db.ajouter_actif(conn, courtier, "Exemple Industrie SA", "Action", "quantite", "EXI",
+                              "manuel", prix_manuel_eur=52.0,
+                              note="Entreprise fictive, pour montrer les filtres AAOIFI.")
 
     # Achats crypto : investissement programmé (DCA) sur le Bitcoin
     for i, jours in enumerate([400, 340, 280, 220, 160, 100, 60, 30]):
@@ -58,6 +62,16 @@ def charger_demo(conn, aujourd_hui: date | None = None):
     db.ajouter_operation(conn, sol, il_y_a(150), "achat", 500.0, quantite=3.2, frais_eur=5.0)
     db.ajouter_operation(conn, usdc, il_y_a(20), "achat", 500.0, quantite=530.0, frais_eur=0.0)
 
+    db.ajouter_operation(conn, action, il_y_a(330), "achat", 1_000.0, quantite=20, frais_eur=2.0)
+
+    # Revenus (pour la purification)
+    db.ajouter_operation(conn, action, il_y_a(120), "revenu", 40.0, nature="dividende",
+                         note="Dividende annuel")
+    db.ajouter_operation(conn, sol, il_y_a(40), "revenu", 8.0, quantite=0.05, nature="staking",
+                         note="Récompenses de staking")
+    db.ajouter_operation(conn, usdc, il_y_a(10), "revenu", 12.0, quantite=12.6, nature="interet",
+                         note="Produit Earn (exemple)")
+
     # Assurance-vie : versements puis valorisations relevées sur l'espace client
     db.ajouter_operation(conn, msci, il_y_a(500), "versement", 5_000.0)
     db.ajouter_operation(conn, msci, il_y_a(180), "versement", 2_000.0)
@@ -65,6 +79,26 @@ def charger_demo(conn, aujourd_hui: date | None = None):
     db.ajouter_valorisation(conn, msci, il_y_a(90), 7_650.0)
     db.ajouter_valorisation(conn, msci, il_y_a(5), 7_980.0)
     db.ajouter_valorisation(conn, fonds_euros, il_y_a(5), 3_105.0)
+
+    # Fiches de conformité : de quoi voir chaque cas du moteur de règles
+    fiches = {
+        btc: ("crypto", {"activite_interdite": "non", "rendement_interet": "non", "utilite": "oui"}),
+        eth: ("crypto", {"activite_interdite": "non", "utilite": "oui"}),  # une réponse manque
+        paxg: ("crypto", {"activite_interdite": "non", "rendement_interet": "non",
+                          "utilite": "oui"}),
+        sol: ("crypto", {"activite_interdite": "non", "rendement_interet": "non", "utilite": "oui"}),
+        usdc: ("crypto", {"activite_interdite": "non", "rendement_interet": "oui",
+                          "utilite": "oui", "reserves_interet": "oui"}),
+        msci: ("fonds", {"certifie": "oui"}),
+        fonds_euros: ("fonds_euros", {}),
+        action: ("entreprise", {"activite": charia.AUCUNE_ACTIVITE, "ratio_dette": 22,
+                                "ratio_liquidites": 12, "ratio_revenus": 3}),
+    }
+    for actif_id, (type_analyse, reponses) in fiches.items():
+        db.enregistrer_fiche(conn, actif_id, type_analyse, reponses,
+                             source="Données d'exemple", date_maj=aujourd_hui.isoformat())
+    # BORG reste « Non évalué » : pas encore de fiche.
+    charia.recalculer_tout(conn)
 
     for cg_id, p in PRIX_EXEMPLE.items():
         db.enregistrer_prix(conn, cg_id, p, "prix d'exemple")

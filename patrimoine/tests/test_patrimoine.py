@@ -6,7 +6,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from core import calculs, db, demo, importer, prix  # noqa: E402
+from core import calculs, charia, db, demo, importer, prix  # noqa: E402
 
 
 @pytest.fixture
@@ -95,7 +95,7 @@ def test_demo_coherente(conn):
     t = calculs.totaux(positions)
     assert t["nb_sans_valeur"] == 0
     assert t["valeur_eur"] > 0 and t["investi_eur"] > 0
-    assert set(calculs.repartition(positions, "plateforme")) == {"Kraken", "SwissBorg", "Linxea Vie"}
+    assert set(calculs.repartition(positions, "plateforme")) == {"Kraken", "SwissBorg", "Linxea Vie", "Courtier"}
     assert 0 < calculs.part_conforme_pct(positions) < 100
     assert db.lire_meta(conn, "demo") == "1"
 
@@ -106,8 +106,10 @@ def test_import_csv_modele(conn):
     av = db.ajouter_compte(conn, "Linxea Vie", "Linxea Vie", "Assurance-vie")
     db.ajouter_actif(conn, av, "Fonds euros", "Fonds euros", "valeur")
     n, erreurs = importer.importer_csv(conn, importer.MODELE_CSV.encode("utf-8-sig"))
-    assert erreurs == [] and n == 4
-    assert len(db.lister_operations(conn)) == 3
+    assert erreurs == [] and n == 5
+    assert len(db.lister_operations(conn)) == 4
+    (revenu,) = [o for o in db.lister_operations(conn) if o["type"] == "revenu"]
+    assert revenu["nature"] == "staking" and revenu["quantite"] == pytest.approx(0.00001)
     (v,) = db.lister_valorisations(conn)
     assert v["valeur_eur"] == pytest.approx(1012.40) and v["date"] == "2026-03-31"
 
