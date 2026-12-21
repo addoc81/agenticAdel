@@ -18,7 +18,7 @@ export interface ScheduledNotification {
   refType: "appointment" | "task" | "dossier" | "digest";
   refId: string;
   appointment?: { title: string; startsAt: string; location: string | null };
-  items?: { title: string; time: string | null }[];
+  items?: { title: string; time: string | null; type?: "appointment" | "task" }[];
   piecesToPrepare?: string[];
 }
 
@@ -59,11 +59,11 @@ export function scheduleForDay(snap: Snapshot, s: Settings, day: string): Schedu
   const tomorrow = addDays(day, 1);
   const in7 = addDays(day, 7);
   const out: ScheduledNotification[] = [];
-  const digestItems: { title: string; time: string | null }[] = [];
+  const digestItems: NonNullable<ScheduledNotification["items"]> = [];
 
   for (const a of snap.appointments) {
     for (const start of occurrencesBetween(a, day, day, tz)) {
-      digestItems.push({ title: a.title, time: a.allDay ? null : localTime(start, tz) });
+      digestItems.push({ title: a.title, time: a.allDay ? null : localTime(start, tz), type: "appointment" });
     }
     for (const start of occurrencesBetween(a, tomorrow, tomorrow, tz)) {
       out.push({
@@ -89,7 +89,7 @@ export function scheduleForDay(snap: Snapshot, s: Settings, day: string): Schedu
 
   for (const t of snap.tasks) {
     if (t.status === "fait") continue;
-    if (t.important && t.dueDate && t.dueDate <= day) digestItems.push({ title: t.title, time: null });
+    if (t.important && t.dueDate && t.dueDate <= day) digestItems.push({ title: t.title, time: null, type: "task" });
     if (t.customReminders.length) {
       out.push(...customOnDay(t.customReminders, t.dueDate ?? day, day, s, { refType: "task", refId: t.id, items: [{ title: t.title, time: null }] }, t.id));
     }
