@@ -13,7 +13,12 @@ const LINKS = [
 
 export function Nav() {
   const path = usePathname();
-  const active = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  return <NavLinks path={path} />;
+}
+
+/** Liens de navigation ; `path` null = aucun lien mis en avant (affichage pendant le chargement). */
+export function NavLinks({ path }: { path: string | null }) {
+  const active = (href: string) => path !== null && (href === "/" ? path === "/" : path.startsWith(href));
   return (
     <>
       {/* Ordinateur : barre latérale */}
