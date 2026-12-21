@@ -1,10 +1,10 @@
-# ADL Assistant — Design (Phases 1 + 2)
+# Dossia — Design (Phases 1 + 2)
 
-Source : « ADL Assistant — Cahier des charges initial » (PDF fourni par Adel).
+Source : « ADL Assistant — Cahier des charges initial » (PDF fourni par Adel). Nom du produit : **Dossia** (ancien nom de travail ADL Assistant, abandonné à la demande d'Adel ; nom choisi par l'assistant).
 
 ## 1. Intention et pourquoi
 
-ADL Assistant est un assistant d'organisation : il transforme les convocations, courriers et photos de
+Dossia est un assistant d'organisation : il transforme les convocations, courriers et photos de
 documents en rendez-vous, tâches, checklists de pièces et rappels, et suit l'avancement des démarches
 administratives.
 
@@ -44,6 +44,10 @@ documents, savoir où en est chaque démarche.
 
 ## 3. Contraintes
 
+- **Aucune donnée de patient** (décision d'Adel) : Dossia sert aux démarches et à l'organisation de
+  l'utilisateur lui-même (ses propres documents de santé sont acceptés). Un avertissement l'indique à
+  l'import et dans les conditions d'utilisation. Pas d'hébergement HDS requis.
+
 - Adel n'est pas développeur : installation, comptes et mise en ligne doivent être guidés pas à pas.
 - Un seul code pour PC et Android.
 - Données sensibles : chiffrement en transit et au repos, séparation stricte entre comptes.
@@ -65,7 +69,7 @@ photos, sans OCR séparé.
 ### 5.1 Accès aux documents
 Une application ne peut pas fouiller seule dans les fichiers du PC ou du téléphone (sécurité des
 systèmes). L'utilisateur choisit le document, mais en un geste :
-- **Android** : depuis WhatsApp, Gmail, Fichiers ou la Galerie → **« Partager » → ADL Assistant**.
+- **Android** : depuis WhatsApp, Gmail, Fichiers ou la Galerie → **« Partager » → Dossia**.
   Ou bouton « 📷 Photographier un document » dans l'app.
 - **PC** : glisser-déposer le fichier dans la fenêtre, ou bouton « Importer ».
 Le document est ensuite stocké dans l'espace chiffré de l'utilisateur et rattaché au dossier/RDV.
@@ -115,7 +119,7 @@ Pas de rappel « 1 h avant » par défaut. Rappels par défaut, modifiables par 
 - Interface : Next.js (React) + TypeScript, en PWA installable, design mobile d'abord.
 - Base de données, comptes, stockage de fichiers, tâches planifiées : **Supabase** (Postgres, hébergement
   UE possible). SQLite du cahier remplacé par Postgres dès le départ pour éviter une migration.
-- IA : API Claude (modèle Sonnet récent) pour la lecture des documents.
+- IA : API Claude (`claude-opus-5-5`, effort bas) pour la lecture des documents, sortie JSON structurée.
 - Notifications : Web Push (clés VAPID), envoyées par une tâche planifiée toutes les 5 min.
 - Hébergement de l'interface : Vercel (offre gratuite suffisante au début) ou Hostinger.
 - Coût estimé au démarrage : ~0 € d'hébergement + quelques centimes par document analysé.
