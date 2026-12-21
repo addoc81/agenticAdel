@@ -10,7 +10,7 @@ trap cleanup EXIT
 su postgres -c "createdb $DB"
 run() { su postgres -c "psql -X -q -v ON_ERROR_STOP=1 -d $DB -f '$1'"; }
 TMP=$(mktemp -d); chmod 755 "$TMP"
-for f in supabase/tests/auth_shim.sql supabase/migrations/*.sql supabase/tests/rls_test.sql; do
+for f in supabase/tests/auth_shim.sql supabase/migrations/*.sql supabase/tests/rls_test.sql supabase/tests/rpc_test.sql; do
   cp "$f" "$TMP/"; chmod 644 "$TMP/$(basename "$f")"
   run "$TMP/$(basename "$f")" || { echo "Échec : $f"; exit 1; }
 done

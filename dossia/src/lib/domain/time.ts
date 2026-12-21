@@ -34,3 +34,22 @@ export function daysBetween(a: string, b: string): number {
   const tb = Date.UTC(+b.slice(0, 4), +b.slice(5, 7) - 1, +b.slice(8, 10));
   return Math.round((tb - ta) / 86_400_000);
 }
+
+/**
+ * Instant de référence d'un élément « journée entière » : midi UTC de la date.
+ * Indépendant du fuseau : la date reste la même (fuseaux de -11 h à +11 h) même si l'utilisateur change de fuseau.
+ */
+export function allDayInstant(date: string): string {
+  return `${date}T12:00:00.000Z`;
+}
+
+/** "YYYY-MM-DD" qui existe vraiment au calendrier (pas de 31 février). */
+export function isCalendarDate(s: string | null | undefined): s is string {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  return addDays(s, 0) === s;
+}
+
+/** "HH:mm" entre 00:00 et 23:59. */
+export function isClockTime(s: string | null | undefined): s is string {
+  return !!s && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+}

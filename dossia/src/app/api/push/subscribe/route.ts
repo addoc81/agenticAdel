@@ -11,9 +11,16 @@ export async function POST(req: NextRequest) {
   if (!sub.endpoint?.startsWith("https://") || !sub.keys?.p256dh || !sub.keys?.auth) {
     return NextResponse.json({ error: "Abonnement invalide." }, { status: 400 });
   }
-  // Un même appareil peut avoir été rattaché à un autre compte : on le retire d'abord de ce compte-ci seulement.
-  await sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
-  const { error } = await sb.from("push_subscriptions").insert({ endpoint: sub.endpoint, p256dh: sub.keys.p256dh, auth: sub.keys.auth });
+  // Un appareil n'appartient qu'à un compte : s'il était rattaché à un autre, il lui est retiré (0003_rpc.sql).
+  const { error } = await sb.rpc("claim_push_subscription", { p_endpoint: sub.endpoint, p_p256dh: sub.keys.p256dh, p_auth: sub.keys.auth });
   if (error) return NextResponse.json({ error: "Impossible d'activer les notifications sur cet appareil." }, { status: 409 });
+  return NextResponse.json({ ok: true });
+}
+
+/** Déconnexion : cet appareil ne reçoit plus les rappels du compte. */
+export async function DELETE(req: NextRequest) {
+  const sb = await supabaseServer();
+  const { endpoint } = (await req.json().catch(() => ({}))) as { endpoint?: string };
+  if (endpoint) await sb.from("push_subscriptions").delete().eq("endpoint", endpoint);
   return NextResponse.json({ ok: true });
 }

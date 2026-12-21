@@ -1,4 +1,4 @@
-import { atLocal } from "./time";
+import { atLocal, allDayInstant } from "./time";
 import type { CustomReminder, Recurrence } from "./types";
 
 type Form = { get(name: string): FormDataEntryValue | null };
@@ -41,7 +41,7 @@ export function parseAppointmentForm(f: Form, tz: string): Result<{
   return {
     ok: true,
     value: {
-      title, starts_at: atLocal(date!, isTime(time) ? time! : "00:00", tz), all_day: !isTime(time),
+      title, starts_at: isTime(time) ? atLocal(date!, time!, tz) : allDayInstant(date!), all_day: !isTime(time),
       location: str(f, "location"), contact: str(f, "contact"), notes: str(f, "notes"), space: space(f),
       important: bool(f, "important"), recurrence, dossier_id: str(f, "dossier_id"), custom_reminders: reminders(f, tz),
     },

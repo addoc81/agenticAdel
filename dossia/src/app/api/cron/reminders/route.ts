@@ -38,6 +38,9 @@ export async function GET(req: NextRequest) {
           .select("key");
         return (data ?? []).map((r) => r.key);
       },
+      release: async (userId, keys) => {
+        await sb.from("sent_notifications").delete().eq("user_id", userId).in("key", keys);
+      },
       sender: await webPushSender(),
       deleteSubscriptions: async (ids) => {
         await sb.from("push_subscriptions").delete().in("id", ids);

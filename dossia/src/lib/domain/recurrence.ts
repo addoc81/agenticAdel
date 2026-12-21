@@ -1,5 +1,5 @@
 import type { Appointment } from "./types";
-import { addDays, atLocal, daysBetween, localDate, localTime } from "./time";
+import { addDays, allDayInstant, atLocal, daysBetween, localDate, localTime } from "./time";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -21,8 +21,10 @@ function nthDate(first: string, freq: NonNullable<Appointment["recurrence"]>["fr
 
 /** Instants UTC des occurrences dont la date locale est dans [fromDate, toDate]. */
 export function occurrencesBetween(a: Appointment, fromDate: string, toDate: string, tz: string): string[] {
-  const firstDate = localDate(a.startsAt, tz);
+  // Journée entière : la date est celle du calendrier, pas un instant (sinon elle glisse quand on change de fuseau).
+  const firstDate = a.allDay ? a.startsAt.slice(0, 10) : localDate(a.startsAt, tz);
   const time = localTime(a.startsAt, tz);
+  const at = (d: string) => (a.allDay ? allDayInstant(d) : atLocal(d, time, tz));
   const inRange = (d: string) => d >= fromDate && d <= toDate;
 
   if (!a.recurrence) return inRange(firstDate) ? [a.startsAt] : [];
@@ -45,7 +47,7 @@ export function occurrencesBetween(a: Appointment, fromDate: string, toDate: str
     const d = nthDate(firstDate, freq, step);
     if (d === null) continue;
     if (d > end) break;
-    if (d >= fromDate) out.push(atLocal(d, time, tz));
+    if (d >= fromDate) out.push(at(d));
   }
   return out;
 }

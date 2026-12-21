@@ -1,5 +1,5 @@
 import { getAppData } from "@/lib/db/app-data";
-import { signOut } from "@/app/actions";
+import { SignOutButton } from "./SignOutButton";
 import { SettingsForm } from "./SettingsForm";
 import { Notifications } from "./Notifications";
 
@@ -14,7 +14,7 @@ export default async function Reglages() {
         <p className="muted">Sur Android : ouvrez Dossia dans Chrome, menu ⋮ → « Ajouter à l’écran d’accueil », puis activez ici.</p>
         <Notifications vapidPublicKey={process.env.VAPID_PUBLIC_KEY ?? ""} />
       </section>
-      <form action={signOut}><button className="btn-secondary">Se déconnecter</button></form>
+      <SignOutButton />
     </div>
   );
 }

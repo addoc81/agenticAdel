@@ -151,32 +151,11 @@ export async function confirmImport(documentId: string, confirmed: ConfirmedImpo
   const plan = planImport(confirmed, settings.timezone);
   if (!plan.ok) return plan;
 
-  let dossierId = plan.dossierId;
-  if (plan.newDossier) {
-    const { data, error } = await sb.from("dossiers").insert(plan.newDossier).select("id").single();
-    if (error || !data) return fail();
-    dossierId = data.id;
-    await addHistory(sb, data.id, "creation", "Dossier créé depuis un document");
-  }
-
-  let appointmentId: string | null = null;
-  if (plan.appointment) {
-    const { data, error } = await sb.from("appointments").insert({ ...plan.appointment, dossier_id: dossierId }).select("id").single();
-    if (error || !data) return fail();
-    appointmentId = data.id;
-  }
-
-  if (plan.pieces.length && dossierId) {
-    const { error } = await sb.from("pieces").insert(plan.pieces.map((p) => ({ ...p, dossier_id: dossierId, appointment_id: appointmentId })));
-    if (error) return fail();
-  }
-  if (plan.tasks.length) {
-    const { error } = await sb.from("tasks").insert(plan.tasks.map((t) => ({ ...t, dossier_id: dossierId, appointment_id: appointmentId })));
-    if (error) return fail();
-  }
-
-  await sb.from("documents").update({ dossier_id: dossierId, appointment_id: appointmentId }).eq("id", documentId);
-  if (dossierId) await addHistory(sb, dossierId, "document", "Document importé et validé");
+  // Tout ou rien : une seule transaction côté base (supabase/migrations/0003_rpc.sql).
+  const p_plan = { appointment: plan.appointment, newDossier: plan.newDossier, dossierId: plan.dossierId, pieces: plan.pieces, tasks: plan.tasks };
+  const { data, error } = await sb.rpc("confirm_import", { p_document_id: documentId || null, p_plan });
+  if (error || !data) return fail();
+  const { dossierId, appointmentId } = data as { dossierId: string | null; appointmentId: string | null };
   revalidatePath("/", "layout");
   return { ok: true, id: dossierId ?? appointmentId ?? undefined };
 }

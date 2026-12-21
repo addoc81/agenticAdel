@@ -1,10 +1,11 @@
 import type { SupportedMime } from "./extract";
 
-export const MAX_FILE_BYTES = 20 * 1024 * 1024;
+/** 4 Mo : sous la limite de requête de l'hébergeur (Vercel, 4,5 Mo) et des images acceptées par l'IA (5 Mo). */
+export const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 export const FILE_ERRORS = {
   format: "Format non pris en charge. Utilisez un PDF ou une photo JPEG/PNG.",
-  size: "Fichier trop volumineux (20 Mo maximum).",
+  size: "Fichier trop volumineux (4 Mo maximum). Pour un PDF scanné, photographiez plutôt la page : Dossia réduit les photos automatiquement.",
   encrypted: "Ce PDF est protégé par un mot de passe. Enregistrez-le sans protection puis réessayez.",
   empty: "Le fichier est vide.",
 } as const;

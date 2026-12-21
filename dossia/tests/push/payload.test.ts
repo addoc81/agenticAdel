@@ -17,8 +17,13 @@ describe("mode discret (par défaut)", () => {
     expect(p.body).not.toContain("Passeport");
     expect(p.body).not.toContain("séjour");
   });
-  test("veille sans lieu : le titre remplace le lieu", () => {
-    expect(toPayload({ ...veille, appointment: { ...veille.appointment!, location: null } }, S).body).toBe("09:30 — Renouvellement titre de séjour");
+  test("veille sans lieu : « Rendez-vous », jamais le titre (il peut être médical)", () => {
+    expect(toPayload({ ...veille, appointment: { ...veille.appointment!, location: null } }, S).body).toBe("09:30 — Rendez-vous");
+  });
+  test("rendez-vous sur la journée : pas d'heure « 00:00 »", () => {
+    const allDay = { ...veille, appointment: { ...veille.appointment!, startsAt: "2027-02-10T04:00:00.000Z", allDay: true } };
+    expect(toPayload(allDay, S).body).toBe("Toute la journée — Préfecture");
+    expect(toPayload({ ...allDay, kind: "perso", key: "p" }, S).body).toBe("10/02");
   });
   test("résumé du matin", () => {
     const n: ScheduledNotification = { key: "digest:2027-02-10", kind: "digest_matin", fireAt: "x", refType: "digest", refId: "2027-02-10",

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { MAX_FILE_BYTES, validateFile } from "@/lib/extraction/file";
+import { FILE_ERRORS, MAX_FILE_BYTES, validateFile } from "@/lib/extraction/file";
 
 const bytes = (...b: (number | string)[]) =>
   new Uint8Array(b.flatMap((x) => (typeof x === "string" ? [...Buffer.from(x)] : [x])));
@@ -18,8 +18,9 @@ test("photo HEIC refusée avec un message clair", () => {
 });
 
 test("PDF de 25 Mo refusé", () => {
-  expect(validateFile(f(PDF, { size: 25 * 1024 * 1024 }))).toEqual({ ok: false, error: "Fichier trop volumineux (20 Mo maximum)." });
-  expect(MAX_FILE_BYTES).toBe(20 * 1024 * 1024);
+  expect(validateFile(f(PDF, { size: 25 * 1024 * 1024 }))).toEqual({ ok: false, error: FILE_ERRORS.size });
+  expect(FILE_ERRORS.size).toContain("4 Mo");
+  expect(MAX_FILE_BYTES).toBe(4 * 1024 * 1024);
 });
 
 test("PDF protégé par mot de passe refusé (dans l'en-tête ou la fin du fichier)", () => {
@@ -40,4 +41,9 @@ test("JPEG, WebP et PDF valides acceptés", () => {
 
 test("fichier vide refusé", () => {
   expect(validateFile(f(new Uint8Array(), { size: 0 })).ok).toBe(false);
+});
+
+test("au-delà de 4 Mo, refusé côté serveur aussi", () => {
+  expect(validateFile({ name: "a.pdf", type: "application/pdf", size: 4.5 * 1024 * 1024, head: Buffer.from("%PDF-1.7"), tail: new Uint8Array() }))
+    .toEqual({ ok: false, error: FILE_ERRORS.size });
 });

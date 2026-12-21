@@ -17,7 +17,7 @@ export interface ScheduledNotification {
   fireAt: string; // ISO UTC
   refType: "appointment" | "task" | "dossier" | "digest";
   refId: string;
-  appointment?: { title: string; startsAt: string; location: string | null };
+  appointment?: { title: string; startsAt: string; location: string | null; allDay?: boolean };
   items?: { title: string; time: string | null; type?: "appointment" | "task" }[];
   piecesToPrepare?: string[];
 }
@@ -27,7 +27,7 @@ export const MAX_LATENESS_HOURS = 12;
 const OPEN_PIECE = new Set(["a_obtenir", "a_verifier"]);
 
 function apptInfo(a: Appointment, startsAt: string) {
-  return { title: a.title, startsAt, location: a.location };
+  return { title: a.title, startsAt, location: a.location, allDay: a.allDay };
 }
 
 function piecesFor(a: Appointment, pieces: Piece[]): string[] {
@@ -77,8 +77,9 @@ export function scheduleForDay(snap: Snapshot, s: Settings, day: string): Schedu
       }
     }
     if (a.customReminders.length) {
-      // Occurrences sur les 60 prochains jours (+ celles d'un rappel "at" daté de ce jour).
-      for (const start of occurrencesBetween(a, day, addDays(day, 60), tz)) {
+      // Occurrences assez lointaines pour le plus grand « J-x » demandé (+ celles d'un rappel "at" daté de ce jour).
+      const horizon = Math.max(0, ...a.customReminders.map((r) => (r.kind === "offset_days" ? r.days : 0)));
+      for (const start of occurrencesBetween(a, day, addDays(day, horizon), tz)) {
         out.push(...customOnDay(a.customReminders.filter((r) => r.kind === "offset_days"), localDate(start, tz), day, s,
           { refType: "appointment", refId: a.id, appointment: apptInfo(a, start) }, `${a.id}:${start}`));
       }
@@ -90,6 +91,9 @@ export function scheduleForDay(snap: Snapshot, s: Settings, day: string): Schedu
   for (const t of snap.tasks) {
     if (t.status === "fait") continue;
     if (t.important && t.dueDate && t.dueDate <= day) digestItems.push({ title: t.title, time: null, type: "task" });
+    if ((t.important || t.dossierId) && t.dueDate === in7) {
+      out.push({ key: `j7:task:${t.id}:${in7}`, kind: "j_moins_7", fireAt: morning, refType: "task", refId: t.id, items: [{ title: t.title, time: null, type: "task" }] });
+    }
     if (t.customReminders.length) {
       out.push(...customOnDay(t.customReminders, t.dueDate ?? day, day, s, { refType: "task", refId: t.id, items: [{ title: t.title, time: null }] }, t.id));
     }

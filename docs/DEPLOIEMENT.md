@@ -48,7 +48,8 @@ CRON_SECRET=
 4. Clique sur **Run** en bas à droite. Le message attendu est **« Success. No rows returned »**.
 5. Clique à nouveau sur **New query** et fais la même chose avec `dossia/supabase/migrations/0002_rls.sql`.
    Ce deuxième fichier est le plus important pour ta sécurité : chaque utilisateur ne peut voir que ses propres données.
-6. Vérification : clique sur **Table Editor** dans le menu de gauche. Tu dois voir les tables `appointments`, `tasks`, `dossiers`, `pieces`, etc. Chacune doit porter le petit badge **RLS enabled**, sans avertissement rouge « RLS disabled ».
+6. Encore une fois avec `dossia/supabase/migrations/0003_rpc.sql`. Il rend l'enregistrement d'un import « tout ou rien » et gère le passage d'un téléphone d'un compte à l'autre.
+7. Vérification : clique sur **Table Editor** dans le menu de gauche. Tu dois voir les tables `appointments`, `tasks`, `dossiers`, `pieces`, etc. Chacune doit porter le petit badge **RLS enabled**, sans avertissement rouge « RLS disabled ».
 
 ### 1.3 Fermer les inscriptions publiques
 
@@ -166,7 +167,7 @@ Dossia ouvre les liens reçus par e-mail sur une page à lui. Il faut donc modif
 
 1. Supabase → **Authentication** → **Users** → **Add user** → **Send invitation**.
 2. Saisis ton adresse e-mail → **Send invite**.
-3. Ouvre l'e-mail reçu et clique sur **Créer mon mot de passe**. Tu arrives sur Dossia : choisis ton mot de passe (8 caractères minimum).
+3. Ouvre l'e-mail reçu et clique sur **Créer mon mot de passe**. Tu arrives sur Dossia : choisis ton mot de passe (10 caractères minimum).
 4. Tu es connecté, l'accueil de Dossia s'affiche. 🎉
 
 Fais pareil pour Nadjat ou toute autre personne à qui tu veux donner accès. Chaque compte est totalement séparé des autres.
@@ -248,7 +249,7 @@ Fais pareil sur ton **PC** avec Chrome ou Edge : l'icône d'installation se trou
 
 **Sur PC :** **Importer** → glisse le fichier dans le cadre.
 
-Formats acceptés : PDF, JPEG, PNG et WebP, jusqu'à 20 Mo. Les PDF protégés par mot de passe ne peuvent pas être lus : enlève d'abord le mot de passe ou prends une photo.
+Formats acceptés : PDF, JPEG, PNG et WebP. Les **photos** trop lourdes sont réduites automatiquement sur ton téléphone. Les **PDF** doivent faire 4 Mo au maximum : pour un gros PDF scanné, photographie plutôt la page utile. Les PDF protégés par mot de passe ne peuvent pas être lus : enlève d'abord le mot de passe ou prends une photo.
 
 ---
 
@@ -256,7 +257,7 @@ Formats acceptés : PDF, JPEG, PNG et WebP, jusqu'à 20 Mo. Les PDF protégés p
 
 À chaque nouvelle version du code poussée sur la branche de production, Vercel remet le site à jour automatiquement en 2 à 3 minutes. Tu n'as rien à faire.
 
-Si une nouvelle version ajoute un fichier dans `dossia/supabase/migrations/` (par exemple `0003_…sql`), exécute-le une fois dans le **SQL Editor** de Supabase, comme à l'étape 1.2.
+Si une nouvelle version ajoute un fichier dans `dossia/supabase/migrations/` (par exemple `0004_…sql`), exécute-le une fois dans le **SQL Editor** de Supabase, comme à l'étape 1.2.
 
 ## En cas de problème
 

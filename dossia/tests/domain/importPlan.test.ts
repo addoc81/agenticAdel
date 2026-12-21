@@ -16,7 +16,7 @@ test("rendez-vous à l'heure locale, en UTC", () => {
 
 test("sans heure : rendez-vous sur la journée entière", () => {
   const p = planImport({ ...base, appointment: { ...base.appointment!, time: null } }, TZ);
-  expect(p.ok && p.appointment).toMatchObject({ starts_at: "2027-02-10T04:00:00.000Z", all_day: true });
+  expect(p.ok && p.appointment).toMatchObject({ starts_at: "2027-02-10T12:00:00.000Z", all_day: true });
 });
 
 test("rendez-vous sans date : refus avec message", () => {
@@ -55,4 +55,13 @@ test("document sans rendez-vous ni pièce : seulement les tâches", () => {
   const p = planImport({ ...base, appointment: null, pieces: [] }, TZ);
   expect(p.ok && p.appointment).toBeNull();
   expect(p.ok && p.tasks).toHaveLength(1);
+});
+
+test("date ou heure invalides envoyées au serveur : message clair, pas de plantage", () => {
+  expect(planImport({ ...base, appointment: { ...base.appointment!, date: "03/04" } }, TZ))
+    .toEqual({ ok: false, error: "Date du rendez-vous invalide : choisissez-la dans le calendrier." });
+  expect(planImport({ ...base, appointment: { ...base.appointment!, time: "9h30" } }, TZ))
+    .toEqual({ ok: false, error: "Heure du rendez-vous invalide : choisissez-la dans la liste." });
+  expect(planImport({ ...base, tasks: [{ ...base.tasks[0], dueDate: "15/01" }] }, TZ))
+    .toEqual({ ok: false, error: "Date d’échéance invalide pour « Envoyer le justificatif »." });
 });

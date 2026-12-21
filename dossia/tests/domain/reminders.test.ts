@@ -117,3 +117,24 @@ describe("dueNow", () => {
     expect(dueNow(s, S, "2027-02-10T03:00:00.000Z", new Set()).some((n) => n.kind === "veille")).toBe(true);
   });
 });
+
+test("J-7 pour une tâche importante à échéance (ex. « envoyer avant le 15/01 »)", () => {
+  const t = task({ id: "t9", title: "Envoyer le dossier", important: true, dueDate: "2027-01-15" });
+  const n = scheduleForDay(snap({ tasks: [t] }), DEFAULT_SETTINGS, "2027-01-08");
+  expect(n.map((x) => x.key)).toContain("j7:task:t9:2027-01-15");
+  expect(n.find((x) => x.kind === "j_moins_7")?.fireAt).toBe("2027-01-08T11:00:00.000Z");
+});
+
+test("pas de J-7 pour une tâche déjà faite ou non importante", () => {
+  const n = scheduleForDay(snap({ tasks: [
+    task({ id: "a", important: true, dueDate: "2027-01-15", status: "fait" }),
+    task({ id: "b", important: false, dueDate: "2027-01-15" }),
+  ] }), DEFAULT_SETTINGS, "2027-01-08");
+  expect(n.filter((x) => x.kind === "j_moins_7")).toEqual([]);
+});
+
+test("rappel personnalisé J-90 (accepté par le formulaire) : bien envoyé", () => {
+  const a = appt({ id: "a90", customReminders: [{ kind: "offset_days", days: 90 }] });
+  const n = scheduleForDay(snap({ appointments: [a] }), DEFAULT_SETTINGS, "2026-11-12");
+  expect(n.filter((x) => x.kind === "perso")).toHaveLength(1);
+});

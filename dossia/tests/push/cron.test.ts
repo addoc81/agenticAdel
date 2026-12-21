@@ -40,3 +40,27 @@ test("un utilisateur en erreur n'empêche pas les autres", async () => {
   d.users = async () => [{ ...base[0], userId: "casse", snapshot: null as never }, base[0]];
   expect((await runReminders(d, "2027-02-09T23:02:00.000Z")).sent).toBe(1);
 });
+
+test("un échec d'envoi temporaire libère la clé : le rappel repart au passage suivant", async () => {
+  let fail = true;
+  const released: string[] = [];
+  const { d, sentBodies } = deps({
+    sender: async (_t, body) => { if (fail) throw Object.assign(new Error(), { statusCode: 503 }); sentBodies.push(body); },
+  });
+  const claimed = new Set<string>();
+  d.claim = async (_u, keys) => keys.filter((k) => !claimed.has(k) && claimed.add(k));
+  d.release = async (_u, keys) => { released.push(...keys); keys.forEach((k) => claimed.delete(k)); };
+  const now = "2027-02-09T23:02:00.000Z";
+  expect(await runReminders(d, now)).toEqual({ users: 1, sent: 0 });
+  expect(released).toHaveLength(1);
+  fail = false;
+  expect(await runReminders(d, "2027-02-09T23:07:00.000Z")).toEqual({ users: 1, sent: 1 });
+});
+
+test("un appareil simplement expiré ne relance pas l'envoi en boucle", async () => {
+  const released: string[] = [];
+  const { d } = deps({ sender: async () => { throw Object.assign(new Error(), { statusCode: 410 }); } });
+  d.release = async (_u, keys) => { released.push(...keys); };
+  await runReminders(d, "2027-02-09T23:02:00.000Z");
+  expect(released).toEqual([]);
+});

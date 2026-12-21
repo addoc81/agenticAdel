@@ -1,4 +1,4 @@
-import { atLocal } from "./time";
+import { atLocal, allDayInstant, isCalendarDate, isClockTime } from "./time";
 import type { DossierType } from "./types";
 
 /** Ce que la personne a validé sur l'écran d'import (seuls les éléments cochés sont transmis). */
@@ -24,15 +24,20 @@ export function planImport(c: ConfirmedImport, tz: string): ImportPlan {
   let appointment = null;
   if (c.appointment) {
     if (!c.appointment.date) return { ok: false, error: "Indiquez la date du rendez-vous avant de confirmer." };
+    if (!isCalendarDate(c.appointment.date)) return { ok: false, error: "Date du rendez-vous invalide : choisissez-la dans le calendrier." };
+    if (c.appointment.time && !isClockTime(c.appointment.time)) return { ok: false, error: "Heure du rendez-vous invalide : choisissez-la dans la liste." };
     appointment = {
       title: c.appointment.title.trim() || "Rendez-vous",
-      starts_at: atLocal(c.appointment.date, c.appointment.time ?? "00:00", tz),
+      starts_at: c.appointment.time ? atLocal(c.appointment.date, c.appointment.time, tz) : allDayInstant(c.appointment.date),
       all_day: !c.appointment.time,
       location: c.appointment.location,
       notes: c.appointment.notes,
       important: c.appointment.important,
     };
   }
+
+  const badTask = c.tasks.find((t) => t.dueDate && !isCalendarDate(t.dueDate));
+  if (badTask) return { ok: false, error: `Date d’échéance invalide pour « ${badTask.title} ».` };
 
   let newDossier: { title: string; type: DossierType } | null = null;
   let dossierId: string | null = null;
