@@ -39,7 +39,7 @@ export default async function DossierDetail({ params }: { params: Promise<{ id: 
       </section>
       <section className="card">
         <h2 className="h2">Pièces</h2>
-        {pieces.length ? <ul className="divide-y divide-slate-100">{pieces.map((p) => <PieceRow key={p.id} piece={p} />)}</ul> : <p className="muted mt-2">Aucune pièce pour l'instant.</p>}
+        {pieces.length ? <ul className="divide-y divide-slate-100">{pieces.map((p) => <PieceRow key={p.id} piece={p} />)}</ul> : <p className="muted mt-2">Aucune pièce pour l’instant.</p>}
         <AddPieceForm dossierId={d.id} />
       </section>
       {(appts.length > 0 || tasks.length > 0) && (

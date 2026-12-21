@@ -40,7 +40,7 @@ export function AppointmentForm({ defaults = {}, dossiers, onDone }: {
           <option value="monthly">Chaque mois</option><option value="yearly">Chaque année</option>
         </select>
       </label>
-      <label className="field"><span>Jusqu'au (facultatif)</span><input type="date" name="until" defaultValue={defaults.until ?? ""} /></label>
+      <label className="field"><span>Jusqu’au (facultatif)</span><input type="date" name="until" defaultValue={defaults.until ?? ""} /></label>
       <label className="check sm:col-span-2"><input type="checkbox" name="important" defaultChecked={defaults.important} /> Important (rappel 7 jours avant)</label>
       <fieldset className="sm:col-span-2 grid gap-2 rounded-lg bg-slate-50 p-3 sm:grid-cols-2">
         <legend className="text-sm font-medium text-slate-700">Rappels en plus</legend>

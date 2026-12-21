@@ -45,7 +45,7 @@ export function ValidationForm({ documentId, drafts, dossiers }: { documentId: s
     <div className="space-y-4">
       <p className="rounded-lg bg-[#e8eef6] p-3 text-sm text-[#1d3557]">
         Vérifiez et corrigez avant de confirmer. <strong>🟢 Trouvé dans le document</strong> : écrit dans le document (extrait cité).
-        {" "}<strong>🟡 Suggestion</strong> : déduit par l'IA, non coché par défaut, jamais une obligation.
+        {" "}<strong>🟡 Suggestion</strong> : déduit par l’IA, non coché par défaut, jamais une obligation.
       </p>
       {drafts.warnings.length > 0 && (
         <ul className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{drafts.warnings.map((w, i) => <li key={i}>⚠️ {w}</li>)}</ul>

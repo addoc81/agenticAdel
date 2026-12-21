@@ -18,7 +18,7 @@ export function TaskForm({ dossiers }: { dossiers: { id: string; title: string }
       <label className="field sm:col-span-2"><span>Dossier lié</span>
         <select name="dossier_id"><option value="">Aucun</option>{dossiers.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}</select>
       </label>
-      <label className="check sm:col-span-2"><input type="checkbox" name="important" /> Importante (dans le résumé du matin jusqu'à ce qu'elle soit faite)</label>
+      <label className="check sm:col-span-2"><input type="checkbox" name="important" /> Importante (dans le résumé du matin jusqu’à ce qu’elle soit faite)</label>
       {state && !state.ok && <p className="text-sm text-red-700 sm:col-span-2">{state.error}</p>}
       <div className="sm:col-span-2"><button className="btn-primary" disabled={pending}>{pending ? "Ajout…" : "Ajouter la tâche"}</button></div>
     </form>

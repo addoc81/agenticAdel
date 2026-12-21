@@ -1,36 +1,44 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Dossia
 
-## Getting Started
+Assistant personnel pour les rendez-vous, les tâches et les démarches administratives :
+agenda avec rappels utiles (résumé du matin, veille au soir, J-7, relances — jamais « 1 h avant »),
+lecture de documents par l'IA avec validation obligatoire, suivi de dossiers (étapes, pièces, historique),
+notifications sur Android et sur PC.
 
-First, run the development server:
+**Aucune donnée de patient** : Dossia n'est pas un hébergeur de données de santé (HDS).
+
+## Mise en ligne
+
+Suivre le guide pas à pas : [`../docs/DEPLOIEMENT.md`](../docs/DEPLOIEMENT.md).
+
+## Développement
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # remplir les 8 variables
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+| Commande | Rôle |
+|---|---|
+| `npm test` | Tests unitaires (Vitest) : dates, rappels, extraction, notifications |
+| `npm run test:db` | Vérifie l'isolation des comptes (RLS) sur un PostgreSQL local |
+| `npm run typecheck` | Vérification TypeScript |
+| `npm run lint` | ESLint |
+| `npm run build` | Build de production |
+| `npm run e2e` | Tests navigateur (Playwright) sur le build |
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Organisation
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `src/lib/domain/` : règles métier pures (fuseau horaire, récurrences, rappels, tableau de bord, dossiers)
+- `src/lib/extraction/` : lecture des documents par Claude, schéma « trouvé dans le document » / « suggestion »
+- `src/lib/push/` : contenu des notifications, envoi Web Push, tâche périodique
+- `src/lib/db/` : accès Supabase
+- `src/app/` : écrans (Accueil, Agenda, Tâches, Dossiers, Importer, Réglages) et routes API
+- `supabase/migrations/` : schéma et règles d'accès (RLS) à exécuter dans Supabase
+- `public/` : manifeste d'installation (cible de partage Android), service worker, icônes
 
-## Learn More
+## Variables d'environnement
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Voir `.env.example`. `SUPABASE_SERVICE_ROLE_KEY` n'est utilisée que par `/api/cron/reminders`,
+protégée par `CRON_SECRET`. Aucune clé ne doit être commitée.

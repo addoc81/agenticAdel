@@ -30,6 +30,7 @@ test("réponse valide : extraction renvoyée", async () => {
 });
 
 test("un PDF est envoyé comme document, avec le bon modèle et la date du jour", async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inspection libre de la requête envoyée
   const seen: any[] = [];
   await extractDocument(PDF, "2027-01-15", fake({ stop_reason: "end_turn", parsed_output: sample() }, seen));
   const p = seen[0];
@@ -41,6 +42,7 @@ test("un PDF est envoyé comme document, avec le bon modèle et la date du jour"
 });
 
 test("une photo est envoyée comme image", async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- inspection libre de la requête envoyée
   const seen: any[] = [];
   await extractDocument(JPG, "2027-01-15", fake({ stop_reason: "end_turn", parsed_output: sample() }, seen));
   expect(seen[0].messages[0].content[0]).toMatchObject({ type: "image", source: { type: "base64", media_type: "image/jpeg" } });
