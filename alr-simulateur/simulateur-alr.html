@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulateur d'ALR échoguidée</title>
+<meta name="claude:search" content="Simulateur interactif d'anesthésie locorégionale échoguidée en français. La souris déplace la sonde sur le corps, le clavier gère l'aiguille, l'injection et les réglages. Treize blocs nerveux avec fiche explicative, image d'échographie simulée en temps réel, mode apprentissage, mode examen et score.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
+<style>:root{color-scheme:dark;--bg:#08162b;--bg2:#0f2a4a;--trait:#24446c;--ink:#fff;--doux:#a9bcd4;--teal:#19c3b1;--or:#ffc83d;--mal:#ff7b72}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Montserrat,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:clamp(32px,4.4vw,50px);line-height:1.05;margin:0 0 14px;font-weight:800;text-wrap:balance}
+h2{font-size:20px;line-height:1.2;margin:0 0 10px;font-weight:700}h3{font-size:17px;line-height:1.25;margin:0 0 6px}
+a{color:var(--teal)}ul,ol{margin:0 0 18px;padding-left:22px}li{margin:5px 0}p{margin:0 0 12px}
+:focus-visible{outline:3px solid var(--or);outline-offset:2px}
+.haut{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:10px max(16px,calc(50vw - 640px))}
+.marque{color:#fff;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:.02em;padding:9px 0}.marque b{color:var(--teal)}
+#fil{display:flex;gap:16px;align-items:center;flex-wrap:wrap}#fil a{padding:10px 0}
+main,footer{padding:0 max(16px,calc(50vw - 640px))}footer{color:var(--doux);font-size:14px;padding-block:34px}
+.legere{color:var(--doux);font-size:14.5px}.centre{text-align:center;padding-top:20px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bouton,button,select,input{font:inherit;font-size:16px;min-height:44px;border-radius:10px}
+.bouton{display:inline-flex;align-items:center;gap:10px;background:var(--teal);color:#04231f;border:0;font-weight:700;padding:10px 20px;text-decoration:none;cursor:pointer}.bouton:hover{background:#3adbc9}
+.sec,select,input{background:var(--bg2);color:#fff;border:1px solid var(--trait);padding:8px 12px}.sec{cursor:pointer}.sec:hover{border-color:var(--teal)}
+select{max-width:100%}input{width:84px}
+kbd{font:700 13px/1 ui-monospace,Menlo,Consolas,monospace;background:#04101f;color:#fff;border:1px solid #41658f;border-bottom-width:3px;border-radius:6px;padding:5px 7px;white-space:nowrap}
+.ecran{background:#000;border-radius:12px;overflow:hidden;position:relative;border:6px solid #1b2f4b}.ecran canvas{display:block;width:100%}
+.intro{display:grid;grid-template-columns:1fr minmax(0,540px);gap:36px;align-items:center;padding:22px 0 44px}
+.groupe{padding-bottom:34px}.groupe h2{font-size:26px}
+.grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
+.carte{background:var(--bg2);border-radius:12px;overflow:hidden;color:#fff;text-decoration:none;display:flex;flex-direction:column}.carte:hover{outline:2px solid var(--teal)}
+.vig{height:158px;overflow:hidden;background:#000}.vig canvas{width:100%;display:block}.ct{padding:14px 16px;display:flex;flex-direction:column;flex:1}.ct p{font-size:15px;color:#d3deec;margin-bottom:10px}.etat{margin:auto 0 0!important;display:flex;gap:10px;flex-wrap:wrap;font-size:14px!important}.pa{color:var(--or);font-weight:700}
+.tete{display:flex;gap:20px 40px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:14px 0 22px}.tete>div{flex:1 1 420px}.tete p{margin-bottom:6px}
+.planche{display:grid;grid-template-columns:1.45fr 1fr;gap:22px;align-items:start}figure{margin:0}figcaption{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:12px 0;color:var(--doux);font-size:14.5px}
+.retenir{background:var(--or);color:#231a00;border-radius:12px;padding:20px 24px;margin:16px 0 32px}.retenir p{font-size:19px;font-weight:600;line-height:1.4;margin:0}
+.fiche{display:grid;grid-template-columns:1fr 1fr;gap:26px 48px}.fiche p,.fiche li,dd{max-width:66ch}.large{grid-column:1/-1}
+dl{margin:0;display:grid;grid-template-columns:110px 1fr;gap:10px 14px}dt{color:var(--teal);font-weight:700}dd{margin:0}
+.corps{display:block;width:100%;border-radius:12px;background:#12365f;touch-action:none;user-select:none;-webkit-user-select:none}
+.peau{fill:var(--peau)}.relief{fill:none;stroke:#8d5638;stroke-width:3;stroke-linecap:round;opacity:.45}.osl{fill:#f7e3cf33;stroke:#fff1df;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.75}path.osl:not([d$=Z]){fill:none}
+.osp{fill:#fff1df;opacity:.85}.pouls{fill:none;stroke:#c22f2f;stroke-width:4;stroke-dasharray:2 8;stroke-linecap:round;opacity:.8}.corps text{font:600 12.5px Montserrat,system-ui,sans-serif;fill:#3a1c0c}
+.sonde{fill:#eef4fb;stroke:#0b1c33;stroke-width:2}.ombre{fill:#0004}.repere{fill:#0a9c8c}.aig{stroke:#0b1c33;stroke-width:3.4;stroke-linecap:round}
+.sim{display:grid;grid-template-columns:1.5fr 1fr;gap:18px 22px;align-items:start}.colA,.colB{display:grid;gap:12px;align-content:start}
+#puces{background:#04101f;color:var(--doux);min-height:29px;font-size:13px;padding:4px 10px;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+#coach{background:var(--teal);color:#04231f;font-weight:600;border-radius:10px;padding:12px 16px;margin:0;min-height:73px;display:flex;align-items:center;line-height:1.4}
+.mesures{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}.mesures span,.bilan span{display:block;font-size:14px;color:var(--doux)}.mesures b,.bilan b{font-variant-numeric:tabular-nums}
+.mesures i,.bilan i{display:block;height:7px;border-radius:4px;background:#1b375c;overflow:hidden;margin-top:4px}u{display:block;height:100%;background:var(--teal)}u.or{background:var(--or)}u.mal{background:var(--mal)}
+.pad{position:relative}.pad .corps{cursor:crosshair;max-height:46vh}#tenue{font-size:14px;color:var(--doux);margin:8px 0 0}
+.reglages{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}.reglages label{font-size:14px;color:var(--doux);display:grid;gap:4px}
+.seg{display:flex;border:1px solid var(--trait);border-radius:10px;overflow:hidden}.seg button{background:none;border:0;border-radius:0;color:#fff;padding:8px 14px;cursor:pointer}.seg [aria-pressed=true]{background:#fff;color:var(--bg);font-weight:700}
+.actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.lien{padding:10px 0}
+#journal{list-style:none;padding:0;margin:0;max-height:150px;overflow:auto;font-size:14.5px}#journal .mal{color:var(--mal);font-weight:600}#journal .bien{color:#6fe3d5}
+.clavier{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding-top:8px}.clavier>div{display:grid;gap:6px;align-content:start}.clavier h2{font-size:17px;margin:0 0 2px}
+.clavier button{background:var(--bg2);border:1px solid transparent;color:#fff;text-align:left;font-size:14.5px;padding:6px 10px;cursor:pointer;display:flex;align-items:center;gap:10px;touch-action:manipulation;user-select:none;-webkit-user-select:none}.clavier button:hover{border-color:var(--teal)}.clavier button:active,.clavier [aria-pressed=true]{background:#14635f;border-color:var(--teal)}.clavier button:disabled{opacity:.45;cursor:not-allowed}
+dialog{background:#f5f8fc;color:#0b1c33;border:0;border-radius:14px;padding:24px 28px;width:min(640px,calc(100vw - 24px));max-height:92vh;overflow:auto}dialog::backdrop{background:#020812cc}dialog a{color:#04665c}dialog .legere,dialog .bilan span{color:#4b5e78}dialog h2{font-size:26px}
+.note{font-size:20px;margin:0 0 10px}.note b{font-size:52px;line-height:1}.bilan{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:18px}.bilan i{background:#d5dfeb}.bilan u{background:#0a9c8c}
+@media(max-width:860px){.intro,.planche,.fiche,.sim{grid-template-columns:minmax(0,1fr)}.clavier{grid-template-columns:1fr 1fr}.intro{gap:20px}.pad .corps{max-height:none}#echo{max-height:52vh}}
+@media(max-width:420px){.clavier button{padding:6px;gap:7px;font-size:13.5px}dl{grid-template-columns:1fr;gap:2px}dd{margin-bottom:10px}}
+</style>
+</head>
+<body>
+<header class="haut">
+  <a class="marque" href="#accueil">EVC <b>ACADEMY</b></a>
+  <nav id="fil" aria-label="Navigation"></nav>
+</header>
+<main id="vue"></main>
+<footer>Outil pédagogique : anatomie simplifiée et doses indicatives. Il ne remplace ni la formation pratique encadrée, ni les recommandations SFAR, ni le RCP des produits.</footer>
+<script>
+/* Moteur d'échographie simulée.
+   Repère du patient (mm) : x = le long de la sonde (gauche -> droite de l'écran),
+   y = balayage perpendiculaire à la sonde, z = profondeur.
+   Chaque image est une vraie coupe : pour chaque ligne de tir on calcule où elle
+   traverse l'anatomie 3D du bloc, puis on ajoute speckle, ombres et renforcements.
+   Aucun accès au DOM ici : le moteur se teste avec Node (voir test.js). */
+const Echo = (() => {
+  const NR = 240, NS = 400, FLUIDE = 250;
+  const R_CONVEXE = 60, DEMI_ANGLE = Math.PI / 6;
+  const NERFS = { nerf: 1, racine: 1 }, VAISSEAUX = { artere: 1, veine: 1 };
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+
+  // ---- Textures de bruit périodiques 512 x 512 ----
+  let graine = 12345;
+  const rnd = () => (graine = (graine * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  function flou(src, rx, ry) {
+    const t = new Float32Array(512 * 512), o = new Float32Array(512 * 512);
+    for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) {
+      let s = 0; for (let k = -rx; k <= rx; k++) s += src[j * 512 + ((i + k) & 511)]; t[j * 512 + i] = s;
+    }
+    for (let j = 0; j < 512; j++) for (let i = 0; i < 512; i++) {
+      let s = 0; for (let k = -ry; k <= ry; k++) s += t[((j + k) & 511) * 512 + i]; o[j * 512 + i] = s;
+    }
+    return o;
+  }
+  const blanc = () => { const a = new Float32Array(512 * 512); for (let i = 0; i < a.length; i++) a[i] = rnd() + rnd() + rnd() - 1.5; return a; };
+  function normalise(a) {
+    let m = 0, v = 0; for (const x of a) m += x; m /= a.length;
+    for (const x of a) v += (x - m) ** 2; v = Math.sqrt(v / a.length);
+    for (let i = 0; i < a.length; i++) a[i] = (a[i] - m) / v; return a;
+  }
+  const re = normalise(flou(blanc(), 1, 1)), im = normalise(flou(blanc(), 1, 1));
+  const SPK = new Float32Array(512 * 512);
+  for (let i = 0; i < SPK.length; i++) SPK[i] = Math.hypot(re[i], im[i]) * 0.8;
+  const FIB = normalise(flou(flou(blanc(), 9, 1), 5, 1));   // fibres musculaires, septa
+  const NUA = normalise(flou(flou(blanc(), 12, 12), 8, 8)); // variations lentes
+
+  // ---- Géométrie ----
+  const largeur = b => b.convexe ? 2 * R_CONVEXE * Math.sin(DEMI_ANGLE) : 40;
+  // point du plan de coupe (u latéral, v hors plan, z) -> repère patient
+  function versPatient(p, u, v, z) {
+    const c = Math.cos(p.rot), s = Math.sin(p.rot), w = v + z * Math.tan(p.tilt);
+    return [p.x + u * c - w * s, p.y + u * s + w * c, z];
+  }
+  function versSonde(p, X) {
+    const c = Math.cos(p.rot), s = Math.sin(p.rot), dx = X[0] - p.x, dy = X[1] - p.y;
+    return [dx * c + dy * s, -dx * s + dy * c - X[2] * Math.tan(p.tilt), X[2]];
+  }
+  // paramètres d'une ellipse à la position y, avec pouls et compression veineuse
+  function ellipse(sh, y, etat) {
+    const e = sh.f(y); if (!e || !(e[2] > 0.05)) return null;
+    let [cx, cz, rx, rz, rot = 0, bend = 0] = e;
+    if (sh.t === 'artere') { const k = 1 + 0.07 * (etat.pouls || 0); rx *= k; rz *= k; }
+    if (sh.t === 'veine') { rz *= 1 - 0.93 * (etat.pression || 0); rx *= 1 + 0.15 * (etat.pression || 0); }
+    return [cx, cz, rx, rz, rot, bend];
+  }
+  function rho2(e, x, z) {
+    let dx = x - e[0], dz = z - e[1] - e[5] * dx * dx;
+    if (e[4]) { const c = Math.cos(e[4]), s = Math.sin(e[4]); [dx, dz] = [dx * c + dz * s, -dx * s + dz * c]; }
+    return (dx / e[2]) ** 2 + (dz / e[3]) ** 2;
+  }
+
+  // Dans quelle structure se trouve un point ?
+  const PRIO = { os: 5, plevre: 4, perit: 4, artere: 3, veine: 3, nerf: 2, racine: 2, tendon: 1, muscle: 0 };
+  function ou(b, X, etat) {
+    let best = null, bp = -1; const [x, y, z] = X;
+    for (const sh of b.formes) {
+      const p = PRIO[sh.t]; if (p === undefined || p < bp) continue;
+      let dedans = false;
+      if (sh.f) { const e = ellipse(sh, y, etat); dedans = !!e && rho2(e, x, z) < 1; }
+      else if (sh.top) { dedans = z > sh.top(x, y) && z < sh.bot(x, y); }
+      else dedans = z > sh.surf(x, y);
+      if (dedans) { best = sh; bp = p; }
+    }
+    return best;
+  }
+  const forme = (b, id) => b.formes.find(s => s.id === id);
+
+  // ---- Dépôts d'anesthésique ----
+  const epaisseur = v => 1 + 0.8 * Math.sqrt(v);
+  const rayonPlan = v => Math.sqrt(2 * v * 1000 / (Math.PI * epaisseur(v)));
+  const rayonLibre = v => Math.cbrt(v * 1000 / 9.2);
+  const cote = (b, x, y, z) => { const s = b.barriere && forme(b, b.barriere).surf(x, y); return s === s && s !== undefined ? z > s : null; };
+  function injecter(b, depots, X, ml, etat) {
+    const [x, y, z] = X; let plan = null;
+    for (const sh of b.formes) if (sh.plan && Math.abs(z - sh.surf(x, y)) < 1.5) plan = sh.id;
+    const lieu = ou(b, X, etat), dans = lieu ? lieu.t : null;
+    if (VAISSEAUX[dans]) return { lieu, plan: null };
+    const d = depots.find(d => d.plan === plan && Math.hypot(d.x - x, (d.y - y), d.z - z) < 5 && (plan || d.muscle === (dans === 'muscle' ? lieu.id : null)));
+    if (d) d.v += ml;
+    else depots.push({ x, y, z, v: ml, plan, muscle: !plan && dans === 'muscle' ? lieu.id : null, cote: cote(b, x, y, z) });
+    return { lieu, plan };
+  }
+  function dansDepot(b, d, x, y, z, etat) {
+    if (d.plan) return false;
+    const a = rayonLibre(d.v), q = ((x - d.x) / (1.25 * a)) ** 2 + ((z - d.z) / (0.8 * a)) ** 2 + ((y - d.y) / (2.2 * a)) ** 2;
+    if (q > 1) return false;
+    if (d.cote !== null) { const c = cote(b, x, y, z); if (c !== null && c !== d.cote) return false; }
+    if (d.muscle) { const l = ou(b, [x, y, z], etat); return !!l && l.id === d.muscle; }
+    return true;
+  }
+  // couverture (0 à 1) de chaque cible
+  function couverture(b, depots, etat) {
+    return b.cibles.map(c => {
+      const sh = forme(b, c.id);
+      if (sh.plan) {
+        const v = depots.filter(d => d.plan === c.id && (!c.zone || c.zone(d.x, d.y))).reduce((s, d) => s + d.v, 0);
+        return { id: c.id, n: sh.n, c: clamp(v / c.ml, 0, 1) };
+      }
+      let best = 0;
+      for (const d0 of depots) {
+        const e = ellipse(sh, d0.y, etat); if (!e) continue; let k = 0;
+        for (let i = 0; i < 24; i++) {
+          const t = i / 24 * 2 * Math.PI, x = e[0] + Math.cos(t) * (e[2] + 0.5), z = e[1] + Math.sin(t) * (e[3] + 0.5);
+          if (depots.some(d => dansDepot(b, d, x, d0.y, z, etat))) k++;
+        }
+        best = Math.max(best, k / 24);
+      }
+      return { id: c.id, n: sh.n, c: best };
+    });
+  }
+
+  // ---- Rendu ----
+  const amp = new Float32Array(NS), amp2 = new Float32Array(NS), ids = new Uint8Array(NS), ids2 = new Uint8Array(NS), vit = new Float32Array(NS), vit2 = new Float32Array(NS);
+  const aig = new Float32Array(NR * NS);
+  const rgba = new Uint8ClampedArray(NR * NS * 4), carte = new Uint8Array(NR * NS);
+
+  function peindreAiguille(b, etat, prof) {
+    aig.fill(0); const n = etat.aig; if (!n || !n.dedans || n.len <= 0) return;
+    const ds = prof / NS, W = largeur(b), pas = 0.15;
+    const refl = n.horsPlan ? 1 : 0.18 + 0.95 * Math.pow(Math.cos(n.ang), 1.3);
+    for (let d = 0; d <= n.len; d += pas) {
+      const [u, v, z] = versSonde(etat.sonde, pointAiguille(b, n, d)), g = Math.exp(-((v / 1.1) ** 2)); if (g < 0.03) continue;
+      let i, s;
+      if (b.convexe) { const th = Math.atan2(u, z + R_CONVEXE); i = (th / DEMI_ANGLE + 1) / 2 * (NR - 1); s = (Math.hypot(u, z + R_CONVEXE) - R_CONVEXE) / ds; }
+      else { i = (u / W + 0.5) * (NR - 1); s = z / ds; }
+      const pointe = d > n.len - 1.2, f = g * refl * (pointe ? 1.7 : 1);
+      for (let k = 0; k < 4; k++) {           // l'aiguille puis ses réverbérations
+        const sk = Math.round(s + k * 1.3 / ds), a = f * [1, 0.32, 0.18, 0.09][k], h = k ? 1 : Math.max(2, 0.45 / ds);
+        for (let j = -h; j <= h; j++) for (let q = -1; q <= 1; q++) {
+          const ii = Math.round(i) + q, ss = Math.round(sk + j); if (ii < 0 || ii >= NR || ss < 0 || ss >= NS) continue;
+          const val = a * (1 - Math.abs(j) / (h + 1)) * (q ? 0.7 : 1), p = ii * NS + ss; if (val > aig[p]) aig[p] = val;
+        }
+      }
+    }
+  }
+  function pointAiguille(b, n, d) {
+    const p = n.pose;
+    if (n.horsPlan) return versPatient(p, 0, -12 + d * Math.cos(n.ang), d * Math.sin(n.ang));
+    return versPatient(p, n.cote * (largeur(b) / 2 + 2 - d * Math.cos(n.ang)), 0, d * Math.sin(n.ang));
+  }
+
+  /* etat : { sonde:{x,y,rot,tilt}, prof, gain, pouls, resp, pression, doppler, depots, aig, teinte } */
+  function rendre(b, etat) {
+    const p = etat.sonde, prof = etat.prof, ds = prof / NS, W = largeur(b), press = etat.pression || 0;
+    const c = Math.cos(p.rot), sn = Math.sin(p.rot), tt = Math.tan(p.tilt), gain = etat.gain || 1, t = etat.t || 0, resp = etat.resp || 0;
+    const K = 1 + 0.12 * press, F = b.formes, stats = F.map(() => [0, 0, 0]), reserve = F.map(() => [0, 0, 0]);
+    peindreAiguille(b, etat, prof);
+    const pu = p.x * c + p.y * sn, pv = -p.x * sn + p.y * c;
+    for (let i = 0; i < NR; i++) {
+      let u0, du, z0, dz;
+      if (b.convexe) { const th = (i / (NR - 1) * 2 - 1) * DEMI_ANGLE; du = Math.sin(th); dz = Math.cos(th); u0 = R_CONVEXE * du; z0 = R_CONVEXE * dz - R_CONVEXE; }
+      else { u0 = (i / (NR - 1) - 0.5) * W; du = 0; z0 = 0; dz = 1; }
+      dz *= K;
+      const xz = z => p.x + (u0 + du * (z - z0) / dz) * c - z * tt * sn, yz = z => p.y + (u0 + du * (z - z0) / dz) * sn + z * tt * c;
+      const sde = z => (z - z0) / dz / ds;
+      // fond : peau, graisse sous-cutanée, tissu conjonctif
+      const ug = u0 + pu;
+      for (let s = 0; s < NS; s++) {
+        const z = z0 + s * ds * dz, U = ug + du * s * ds;
+        const f = FIB[((z * 5 + 900) & 511) * 512 + ((U * 1.6 + 2000) & 511)];
+        const g = b.graisse + NUA[(((U * 3) + 3000) & 511)] * 0.5;
+        amp[s] = s * ds < 1.3 ? 0.75 : z < g ? 0.2 + (f > 1 ? 0.3 : f > 0.4 ? 0.1 : 0) : 0.25 + f * 0.03;
+        ids[s] = 0; vit[s] = 0;
+      }
+      // structures, dans l'ordre de la description du bloc
+      for (let k = 0; k < F.length; k++) {
+        const sh = F[k], ty = sh.t;
+        if (sh.f) {
+          let e = ellipse(sh, yz(12), etat); if (e) e = ellipse(sh, yz(e[1]), etat); if (!e) continue;
+          const zx = (e[4] ? Math.max(e[2], e[3]) : e[3]) + Math.abs(e[5]) * e[2] * e[2] + 0.5;
+          const xc = xz(e[1]); if (Math.abs(xc - e[0]) > Math.max(e[2], e[3]) + 2 + zx * Math.abs(du / dz) + zx * Math.abs(tt * sn)) continue;
+          const s0 = Math.max(0, sde(e[1] - zx) | 0), s1 = Math.min(NS - 1, sde(e[1] + zx) | 0), rm = Math.min(e[2], e[3]);
+          const an = ty === 'nerf' || ty === 'tendon' ? Math.exp(-(((p.tilt - (sh.tilt || 0)) / 0.2) ** 2)) : 1;
+          for (let s = s0; s <= s1; s++) {
+            const z = z0 + s * ds * dz, x = xz(z), r2 = rho2(e, x, z) * (ty === 'muscle' ? 1 + 0.05 * NUA[((z * 6 + 800 + k * 60) & 511) * 512 + ((x * 6 + 3000) & 511)] : 1); if (r2 >= 1) continue;
+            const r = Math.sqrt(r2), bord = (1 - r) * rm, haut = Math.abs(z - e[1]) / e[3];
+            let a;
+            if (ty === 'muscle') {
+              const f = FIB[((z * 4.5 + 700 + k * 77) & 511) * 512 + (((ug + du * s * ds) * 3 + 2500) & 511)];
+              a = 0.13 + (f > 1.1 ? 0.3 : f > 0.6 ? 0.08 : 0); if (bord < 0.45) a = 0.25 + 0.5 * haut;
+            } else if (ty === 'nerf') {       // nid d'abeille hyperéchogène
+              const pasN = 0.95, qx = x / pasN, qz = z / (pasN * 0.87), l = Math.floor(qz), hx = qx + (l & 1 ? 0.5 : 0);
+              const m = Math.hypot(hx - Math.floor(hx) - 0.5, (qz - l - 0.5) * 0.87);
+              a = (bord < 0.35 ? 0.85 : m < 0.33 ? 0.16 : 0.72); a = 0.17 + (a - 0.17) * an;
+            } else if (ty === 'racine') a = bord < 0.4 ? 0.62 : 0.07;
+            else if (ty === 'tendon') a = 0.12 + 0.7 * an;
+            else if (ty === 'os') { a = z < e[1] && (1 - r) * e[3] < 0.9 ? 0.35 + 1.5 * haut : 0.02; }
+            else { a = bord < 0.3 ? 0.45 : 0.015; vit[s] = bord < 0.15 ? 0 : 1 - r2 * 0.8; }
+            if (!VAISSEAUX[ty]) vit[s] = 0;
+            amp[s] = a; ids[s] = k + 1;
+          }
+        } else if (sh.top) {
+          let zt = b.graisse; for (let q = 0; q < 3; q++) zt = sh.top(xz(zt), yz(zt));
+          let zb = zt + 3; for (let q = 0; q < 3; q++) zb = sh.bot(xz(zb), yz(zb));
+          if (!(zb - zt > 0.4)) continue;
+          const s0 = Math.max(0, sde(zt) | 0), s1 = Math.min(NS - 1, sde(zb) | 0);
+          for (let s = s0; s <= s1; s++) {
+            const z = z0 + s * ds * dz, bord = Math.min(z - zt, zb - z);
+            const f = FIB[((z * 4.5 + 700 + k * 77) & 511) * 512 + (((ug + du * s * ds) * 2 + 2500) & 511)];
+            amp[s] = bord < 0.4 ? 0.7 : 0.13 + (f > 1.1 ? 0.3 : f > 0.6 ? 0.08 : 0); ids[s] = k + 1; vit[s] = 0;
+          }
+        } else {
+          let z1 = 20; for (let q = 0; q < 4; q++) z1 = sh.surf(xz(z1), yz(z1)); if (!(z1 === z1)) continue;
+          const s0 = Math.round(sde(z1)); if (s0 >= NS || s0 < 0) continue;
+          if (ty === 'fascia') { const h = Math.max(1, Math.round((sh.e || 0.4) / ds)); for (let s = s0; s < Math.min(NS, s0 + h); s++) if (!NERFS[F[ids[s] - 1]?.t] && !VAISSEAUX[F[ids[s] - 1]?.t]) { amp[s] = Math.max(amp[s], 0.8); ids[s] = k + 1; } continue; }
+          const xx = xz(z1), yy = yz(z1), pente = (sh.surf(xx + 0.7 * c, yy + 0.7 * sn) - sh.surf(xx - 0.7 * c, yy - 0.7 * sn)) / 1.4 || 0, inc = Math.exp(-((pente / 0.9) ** 2));
+          for (let s = s0; s < NS; s++) {
+            const d = (s - s0) * ds; ids[s] = k + 1; vit[s] = 0;
+            if (ty === 'os') amp[s] = d < 0.9 ? 0.3 + 1.6 * inc : 0.02;
+            else {                              // plèvre / péritoine : ligne brillante puis artefacts
+              const al = ty === 'plevre' ? Math.exp(-((((d + z1 / 2) % z1) - z1 / 2) ** 2) / 0.4) * (d > z1 / 2 ? 0.25 : 0) : 0;
+              const bouge = NUA[((d * 6 + 100) & 511) * 512 + (((ug * 5 + resp * 60) | 0) + 5000 & 511)];
+              amp[s] = d < 0.7 ? 1.5 : (0.17 + bouge * 0.05) * Math.exp(-d / 22) + al;
+            }
+          }
+        }
+      }
+      // anesthésique local : autour des nerfs, ou en lentille dans un plan (hydrodissection)
+      for (const d of etat.depots || []) {
+        if (d.plan) {
+          const sh = forme(b, d.plan); let z1 = d.z; for (let q = 0; q < 3; q++) z1 = sh.surf(xz(z1), yz(z1));
+          if (!(z1 === z1)) continue;
+          const R = rayonPlan(d.v), r = Math.hypot(xz(z1) - d.x, yz(z1) - d.y); if (r > R) continue;
+          const h = epaisseur(d.v) * (1 - (r / R) ** 2), sp = sde(z1 + 0.3), hs = h / ds, D = 25 / ds;
+          for (let s = 0; s < NS; s++) {
+            if (s < sp) { amp2[s] = amp[s]; ids2[s] = ids[s]; vit2[s] = vit[s]; }
+            else if (s < sp + hs) { amp2[s] = 0.02; ids2[s] = FLUIDE; vit2[s] = 0; }
+            else { const q = Math.round(s - hs * Math.exp(-(s - sp - hs) / D)); amp2[s] = amp[q]; ids2[s] = ids[q]; vit2[s] = vit[q]; }
+          }
+          amp.set(amp2); ids.set(ids2); vit.set(vit2);
+        } else {
+          const a = rayonLibre(d.v), zR = 0.85 * a, s0 = Math.max(0, sde(d.z - zR) | 0), s1 = Math.min(NS - 1, sde(d.z + zR) | 0);
+          for (let s = s0; s <= s1; s++) {
+            const sh = F[ids[s] - 1]; if (sh && (PRIO[sh.t] >= 1 || (sh.t === 'muscle' && !d.muscle))) continue;
+            const z = z0 + s * ds * dz, w = 1 + 0.07 * NUA[((z * 9 + 400) & 511) * 512 + ((ug * 9 + 3000) & 511)];
+            if (dansDepot(b, d, d.x + (xz(z) - d.x) * w, yz(z), d.z + (z - d.z) * w, etat)) { amp[s] = 0.03; ids[s] = FLUIDE; }
+          }
+        }
+      }
+      // formation de l'image le long de la ligne de tir
+      let cum = 1;
+      for (let s = 0; s < NS; s++) {
+        const id = ids[s], sh = id && id !== FLUIDE ? F[id - 1] : null, ty = sh ? sh.t : '', j = (s * NR + i) * 4, z = s * ds;
+        const U = ug + du * z, V = (pv + (z0 + z * dz) * tt) / 1.3, sl = Math.floor(V), w = V - sl;
+        const X = (U * 5.5 + 6000) | 0, Y = (z * 9 + 3000) | 0;
+        const n1 = SPK[((Y + sl * 97) & 511) * 512 + ((X + sl * 211) & 511)], n2 = SPK[((Y + (sl + 1) * 97) & 511) * 512 + ((X + (sl + 1) * 211) & 511)];
+        const spk = n1 * (1 - w) + n2 * w;
+        let I = amp[s] * cum * (0.25 + 0.75 * spk) + 0.006 * (1 + z / 20) * spk;
+        const ai = aig[i * NS + s]; if (ai) I = Math.max(I, ai * (0.75 + 0.25 * spk) * Math.max(0.4, cum));
+        if (ty === 'os') { if (amp[s] > 0.1) cum *= Math.pow(0.03, ds / 0.9); else cum = Math.min(cum, 0.05); }
+        else if (id === FLUIDE || VAISSEAUX[ty]) cum = Math.min(1.7, cum * (1 + 0.05 * ds));
+        else cum *= 1 - 0.0025 * ds;
+        let v = 255 * Math.pow(clamp(I * gain, 0, 1), 0.62), r = v, g = v, bl = v;
+        if (etat.doppler && vit[s] > 0) {
+          const sens = Math.sin(p.tilt) + 0.09, a = ty === 'artere' ? 0.3 + 0.7 * (etat.pouls || 0) : 0.4 + 0.15 * resp, q = clamp(vit[s] * a * (0.45 + 5 * Math.abs(sens)) * (0.7 + 0.3 * spk), 0, 1);
+          if (q > 0.12) { if ((ty === 'artere') === (sens > 0)) { r = 140 + 115 * q; g = 210 * q * q; bl = 20; } else { r = 20; g = 170 * q * q; bl = 140 + 115 * q; } }
+        }
+        if (sh && cum > 0.2) { const st = ty === 'plevre' && i > NR * 0.3 ? reserve[id - 1] : stats[id - 1]; if (ty === 'plevre' && amp[s] < 1.4) { /* on ne compte que la ligne pleurale */ } else st[0] += i; st[1] += s; st[2]++; }
+        if (etat.teinte) {
+          const q = id === FLUIDE ? [60, 220, 210, 0.35] : TEINTES[ty];
+          if (q && (cum > 0.15 || ty === 'os')) { r += (q[0] - r) * q[3]; g += (q[1] - g) * q[3]; bl += (q[2] - bl) * q[3]; }
+        }
+        rgba[j] = r; rgba[j + 1] = g; rgba[j + 2] = bl; rgba[j + 3] = 255; carte[s * NR + i] = id;
+      }
+    }
+    stats.forEach((s, k) => { if (s[2] < 14 && reserve[k][2]) stats[k] = reserve[k]; });
+    return { rgba, NR, NS, carte, stats: stats.map((s, k) => ({ sh: F[k], n: s[2], i: s[0] / s[2], s: s[1] / s[2] })) };
+  }
+  const TEINTES = { nerf: [255, 200, 61, 0.42], racine: [255, 200, 61, 0.45], artere: [239, 60, 60, 0.45], veine: [70, 130, 255, 0.45], muscle: [205, 95, 85, 0.13], tendon: [240, 240, 220, 0.25] };
+
+  // Qualité de la coupe (0 à 100)
+  function qualite(b, p) {
+    const g = (d, tol, s) => Math.exp(-((Math.max(0, Math.abs(d) - tol) / s) ** 2));
+    const o = b.opt || {}, tol = b.tol || [4, 9];
+    return Math.round(100 * g(p.x - (o.x || 0), tol[0], 9) * g(p.y - (o.y || 0), tol[1], 11) * g(p.rot, 0.17, 0.4) * g(p.tilt - (o.tilt || 0), 0.08, 0.2));
+  }
+  return { NR, NS, FLUIDE, R_CONVEXE, DEMI_ANGLE, NERFS, VAISSEAUX, largeur, versPatient, versSonde, pointAiguille, ou, forme, injecter, couverture, rendre, qualite, clamp, ellipse };
+})();
+if (typeof module !== 'undefined') module.exports = Echo;
+</script>
+<script>
+/* Les 13 blocs : anatomie 3D (mm) + fiche pédagogique.
+   E = tube elliptique : f(y) -> [centre x, centre z, rayon x, rayon z, rotation, courbure]
+   C = couche entre deux surfaces ; S = surface (fascia, os, plèvre).
+   plan:true = plan de diffusion ; aide = structure de repérage importante.
+   aiguille = { cote: -1 gauche / 1 droite, pointes: [[x,z,mL], ...] } trajet conseillé. */
+// Légère ondulation commune à tous les tissus : l'anatomie n'est jamais rectiligne.
+const onde = (x, y) => 0.55 * Math.sin(x * 0.12 + y * 0.05 + 0.6) + 0.25 * Math.sin(x * 0.29 - y * 0.04) - 0.31;
+const E = (id, n, t, f, o) => ({ id, n, t, ...o, f: y => { const e = f(y); if (e) e[1] += onde(e[0], y); return e; } });
+const C = (id, n, t, top, bot, o) => ({ id, n, t, ...o, top: (x, y) => top(x, y) + onde(x, y), bot: (x, y) => bot(x, y) + onde(x, y) });
+const S = (id, n, t, surf, o) => ({ id, n, t, ...o, surf: (x, y) => surf(x, y) + onde(x, y) });
+const entre = (x, a, b, v) => x >= a && x <= b ? v : NaN;
+
+const BLOCS = [
+{
+  id: 'interscalenique', nom: 'Bloc interscalénique', groupe: 'Membre supérieur', region: 'cou', pos: [215, 160, 0],
+  axes: [['latéral', 'médial'], ['crânial', 'caudal']], prof: 35, graisse: 4, planA: true,
+  formes: [
+    S('c7', 'Processus transverse', 'os', (x, y) => y < 14 ? entre(x, -13, 9, 29.5 + 0.03 * (x + 2) ** 2 + Math.max(0, y) * 0.2) : NaN),
+    E('msm', 'Scalène moyen', 'muscle', y => [-12, 19, 8, 9]),
+    E('asm', 'Scalène antérieur', 'muscle', y => [8.8, 18.5, 5.8, 7.5]),
+    E('scm', 'Sterno-cléido-mastoïdien', 'muscle', y => [12 + 0.15 * y, 6.8, 20, 3.4, 0, 0.006]),
+    E('vj', 'Veine jugulaire interne', 'veine', y => [24, 13, 6, 3.8]),
+    E('ca', 'Carotide', 'artere', y => [28, 20, 3.4, 3.4]),
+    E('vert', 'Artère vertébrale', 'artere', y => [15.5, 28, 1.8, 1.8]),
+    E('phr', 'Nerf phrénique', 'nerf', y => [6.5 + 0.28 * y, 11.4, 0.8, 0.55]),
+    E('dsc', 'Nerf dorsal de la scapula', 'nerf', y => [-10, 21, 0.8, 0.7]),
+    E('c5r', 'Racine C5', 'racine', y => [-0.2 - 0.03 * y, 13, 1.7, 1.7]),
+    E('c6r', 'Racine C6', 'racine', y => [-0.3, 17.6, 2, 2]),
+    E('c7r', 'Racine C7', 'racine', y => [-0.1, 23, 2.1, 2.1]),
+  ],
+  cibles: [{ id: 'c5r' }, { id: 'c6r' }], ml: 15, aiguille: { cote: -1, pointes: [[-3.1, 16.2, 15]] },
+  vu: ['c5r', 'c6r', 'asm', 'msm'],
+  fiche: {
+    resume: "Le bloc de l'épaule : C5 et C6 entre les scalènes antérieur et moyen.",
+    indications: ["Chirurgie de l'épaule et de la coiffe", "Clavicule (associé au plexus cervical superficiel)", "Tiers proximal de l'humérus"],
+    territoire: "Épaule et face latérale du bras (C5-C7). L'ulnaire (C8-T1) est le plus souvent épargné : bloc inadapté à la main.",
+    sonde: 'Linéaire haute fréquence, transversale', profondeur: '1 à 3 cm', aig: '50 mm, dans le plan, de latéral à médial',
+    position: "Décubitus dorsal ou demi-assis, tête tournée du côté opposé.",
+    etapes: ["Partez de la fosse supraclaviculaire : l'artère subclavière et la grappe du plexus.", "Remontez vers le crâne en gardant les nerfs au centre.", "Les racines s'alignent entre les scalènes : l'image du « feu tricolore » (C5, C6, C7 ; en pratique, souvent C5 et un C6 dédoublé).", "Contrôlez le Doppler : une petite artère peut mimer une racine.", "Ponctionnez à travers le scalène moyen, pointe entre le muscle et les racines C5-C6."],
+    volume: '10 mL en analgésie, 15 à 20 mL en anesthésie. De plus faibles volumes (5 à 10 mL) réduisent la paralysie phrénique.',
+    complications: ["Paralysie phrénique homolatérale : quasi constante aux volumes usuels", "Syndrome de Claude Bernard-Horner, dysphonie (récurrent)", "Injection vasculaire (artère vertébrale) : convulsion immédiate", "Diffusion péridurale ou intrathécale, pneumothorax"],
+    ci: "Insuffisance respiratoire sévère, paralysie phrénique ou récurrentielle controlatérale.",
+    pieges: ["Racines hypoéchogènes ici, alors que les nerfs distaux sont hyperéchogènes.", "Le nerf dorsal de la scapula et le thoracique long passent dans le scalène moyen, sur votre trajet.", "Alternative d'épargne phrénique : bloc du tronc supérieur, ou suprascapulaire + axillaire (circonflexe)."],
+    retenir: "Épaule = interscalénique. Phrénique touché = prudence chez l'insuffisant respiratoire. L'ulnaire est épargné."
+  }
+},
+{
+  id: 'supraclaviculaire', nom: 'Bloc supraclaviculaire', groupe: 'Membre supérieur', region: 'cou', pos: [190, 204, 0],
+  axes: [['latéral', 'médial'], ['crânio-postérieur', 'caudo-antérieur']], prof: 35, graisse: 4,
+  formes: [
+    S('plv', 'Plèvre', 'plevre', (x, y) => 26.5 + 0.012 * (x - 3 - 0.3 * y) ** 2 - 0.05 * y),
+    S('cote1', 'Première côte', 'os', (x, y) => entre(x - 0.35 * y, -8, 13, 23 + 0.012 * (x - 3) ** 2)),
+    E('msm', 'Scalène moyen', 'muscle', y => [-17, 16.5, 8, 7]),
+    E('asm', 'Scalène antérieur', 'muscle', y => [12.5, 14, 4.2, 6]),
+    E('omo', 'Omo-hyoïdien', 'muscle', y => [5, 6.4, 11, 1.6]),
+    E('vsc', 'Veine subclavière', 'veine', y => [21, 17, 4.5, 4]),
+    E('asc', 'Artère subclavière', 'artere', y => [4, 17.6, 4, 4]),
+    E('atc', 'Artère cervicale transverse', 'artere', y => [-9.5, 9.8, 1, 1]),
+    E('div', 'Division du plexus', 'racine', y => [-6.8, 13, 1.4, 1.3]),
+    E('ts', 'Tronc supérieur', 'racine', y => [-3.6, 11, 1.8, 1.7]),
+    E('tm', 'Tronc moyen', 'racine', y => [-3, 14.8, 1.7, 1.7]),
+    E('ti', 'Tronc inférieur', 'racine', y => [-2.7, 18.9, 1.7, 1.6]),
+  ],
+  cibles: [{ id: 'ts' }, { id: 'tm' }, { id: 'ti' }], ml: 20, aiguille: { cote: -1, pointes: [[-5.4, 18.6, 20]] },
+  vu: ['asc', 'cote1', 'plv', 'ts', 'ti'],
+  fiche: {
+    resume: "La « rachianesthésie du membre supérieur » : le plexus regroupé contre l'artère subclavière.",
+    indications: ["Chirurgie du bras, du coude, de l'avant-bras et de la main"],
+    territoire: "Tout le membre supérieur sous l'épaule. Risque d'échec sur l'ulnaire si le tronc inférieur n'est pas imprégné.",
+    sonde: 'Linéaire haute fréquence, dans la fosse supraclaviculaire, orientée vers le thorax', profondeur: '1 à 3 cm', aig: '50 mm, dans le plan, de latéral à médial',
+    position: "Demi-assis, tête tournée du côté opposé, épaule abaissée.",
+    etapes: ["Posez la sonde parallèle à la clavicule, juste en arrière d'elle.", "Trouvez l'artère subclavière : ronde, pulsatile, posée sur la première côte.", "Distinguez la côte (ombre noire) de la plèvre (brillante, qui glisse).", "Repérez la « grappe de raisin » latérale et superficielle à l'artère.", "Gardez toujours la pointe visible ; visez l'angle artère-côte (« corner pocket ») puis complétez plus haut."],
+    volume: '20 à 25 mL, en une ou deux injections.',
+    complications: ["Pneumothorax : la complication à craindre", "Paralysie phrénique (environ la moitié des cas ou plus selon le volume)", "Ponction de l'artère subclavière", "Claude Bernard-Horner"],
+    ci: "Insuffisance respiratoire sévère, pneumothorax ou pneumonectomie controlatérale. Zone peu compressible : prudence si trouble de l'hémostase.",
+    pieges: ["L'artère cervicale transverse ou la dorsale de la scapula traverse souvent le plexus : Doppler avant de piquer.", "Placez-vous là où la première côte, et non la plèvre, est sous l'artère : elle sert de rempart.", "Pointe non vue = on n'avance pas."],
+    retenir: "Artère sur la côte, grappe en latéral, plèvre à côté. Jamais d'avancée à l'aveugle."
+  }
+},
+{
+  id: 'infraclaviculaire', nom: 'Bloc infraclaviculaire', groupe: 'Membre supérieur', region: 'cou', pos: [106, 262, 90],
+  axes: [['crânial', 'caudal'], ['médial', 'latéral']], prof: 55, graisse: 6,
+  formes: [
+    S('plv', 'Plèvre', 'plevre', (x, y) => 51.5 + 0.35 * y - 0.08 * x),
+    E('cote', 'Côte', 'os', y => y < 6 ? [15, 51 + 0.35 * y, 7, 4] : null),
+    C('gp', 'Grand pectoral', 'muscle', (x, y) => 6.5, (x, y) => 16.5),
+    C('pp', 'Petit pectoral', 'muscle', (x, y) => 17.6, (x, y) => 26),
+    E('clav', 'Clavicule', 'os', y => [-27, 13, 6, 6]),
+    E('va', 'Veine axillaire', 'veine', y => [10.5, 37.5, 4.8, 4]),
+    E('aa', 'Artère axillaire', 'artere', y => [0, 36.5, 3.6, 3.6]),
+    E('fl', 'Faisceau latéral', 'nerf', y => [-6.5, 34.8, 2.4, 1.9]),
+    E('fm', 'Faisceau médial', 'nerf', y => [4.9, 41.4, 1.8, 1.4]),
+    E('fp', 'Faisceau postérieur', 'nerf', y => [-2.6, 42.6, 2.4, 1.8]),
+  ],
+  cibles: [{ id: 'fl' }, { id: 'fp' }, { id: 'fm' }], ml: 25, aiguille: { cote: -1, pointes: [[-8.8, 40, 25]] },
+  vu: ['aa', 'va', 'fl', 'fp', 'pp'],
+  fiche: {
+    resume: "Les trois faisceaux autour de l'artère axillaire, sous les pectoraux.",
+    indications: ["Chirurgie du coude, de l'avant-bras et de la main", "Très bon site de cathéter (stable sous les pectoraux)", "Patient ne pouvant pas mobiliser le bras (abduction utile, non indispensable)"],
+    territoire: "Membre supérieur sous le tiers moyen du bras. L'intercostobrachial (T2) n'est pas couvert.",
+    sonde: 'Linéaire, parasagittale, sous la clavicule, en dedans de la coracoïde', profondeur: '3 à 5 cm', aig: '80 à 100 mm, dans le plan, de crânial à caudal',
+    position: "Décubitus dorsal ; l'abduction du bras à 90° rapproche le plexus de la peau.",
+    etapes: ["Identifiez grand puis petit pectoral, deux bandes musculaires superposées.", "Sous le petit pectoral, trouvez l'artère ; la veine, compressible, est caudale.", "Les faisceaux sont à 9 h (latéral), 6-7 h (postérieur) et 3-4 h (médial) sur cette vue.", "Glissez en latéral si la plèvre apparaît sous l'artère.", "Amenez la pointe en arrière de l'artère, à 6-7 h : la diffusion en U couvre les trois faisceaux."],
+    volume: '20 à 30 mL.',
+    complications: ["Ponction vasculaire (artère ou veine axillaire, céphalique)", "Pneumothorax si l'abord est trop médial", "Paralysie phrénique plus rare qu'en supraclaviculaire"],
+    ci: "Bloc profond, difficilement compressible : trouble de l'hémostase. Pacemaker ou cathéter homolatéral à discuter.",
+    pieges: ["Angle raide : l'aiguille se voit mal. Rapprochez-vous de la clavicule et basculez le manche.", "Relâchez la pression : une veine écrasée devient invisible, et donc ponctionnable."],
+    retenir: "Une seule injection postérieure à l'artère = image en U = succès."
+  }
+},
+{
+  id: 'axillaire', nom: 'Bloc axillaire', groupe: 'Membre supérieur', region: 'aisselle', pos: [212, 208, 90],
+  axes: [['antérieur (biceps)', 'postérieur (triceps)'], ['proximal', 'distal']], prof: 30, graisse: 3, planA: true,
+  formes: [
+    E('hum', 'Humérus', 'os', y => [-9, 31, 8, 6]),
+    E('tri', 'Triceps', 'muscle', y => [11, 25, 14, 5]),
+    S('tc', 'Tendon conjoint', 'fascia', (x, y) => entre(x, -2, 17, 19.2 + 0.01 * (x - 5) ** 2), { e: 0.7 }),
+    E('bic', 'Biceps', 'muscle', y => [-15, 6.9, 11, 3.6]),
+    E('cb', 'Coraco-brachial', 'muscle', y => [-12.5, 17.2, 8.6, 4.2]),
+    E('v1', 'Veine axillaire', 'veine', y => [10, 8.6, 3, 2.3]),
+    E('v2', 'Veine axillaire (2)', 'veine', y => [7.5, 14.6, 2.4, 1.8]),
+    E('aa', 'Artère axillaire', 'artere', y => [0, 11.2, 2.9, 2.9]),
+    E('mc', 'Nerf musculo-cutané', 'nerf', y => [-12.5 - 0.15 * y, 11.8, 2.1, 0.95]),
+    E('med', 'Nerf médian', 'nerf', y => [-3.6, 7.4, 1.8, 1.4]),
+    E('uln', 'Nerf ulnaire', 'nerf', y => [4.5, 7.9, 1.7, 1.4]),
+    E('rad', 'Nerf radial', 'nerf', y => [1.8, 16.2, 2, 1.4]),
+  ],
+  cibles: [{ id: 'med' }, { id: 'uln' }, { id: 'rad' }, { id: 'mc' }], ml: 20, aiguille: { cote: -1, pointes: [[-16, 11.7, 5], [-3.2, 14.4, 15]] },
+  vu: ['aa', 'med', 'uln', 'rad', 'mc', 'tc'],
+  fiche: {
+    resume: "Quatre nerfs autour de l'artère, à distance de la plèvre et du phrénique.",
+    indications: ["Chirurgie du coude, de l'avant-bras et de la main", "Fistule artério-veineuse", "Patient insuffisant respiratoire : pas de risque phrénique ni pleural"],
+    territoire: "Avant-bras et main. Ne couvre ni l'épaule ni le bras proximal ; compléter l'intercostobrachial (T2) selon la chirurgie.",
+    sonde: 'Linéaire haute fréquence, transversale au bras, au creux axillaire', profondeur: '0,5 à 2 cm', aig: '50 mm, dans le plan, de latéral à médial',
+    position: "Bras en abduction à 90°, coude fléchi.",
+    etapes: ["Trouvez l'artère axillaire ; relâchez la pression pour voir les veines réapparaître.", "Médian à 9-12 h, ulnaire à 2 h, radial à 5 h devant le tendon conjoint.", "Le musculo-cutané est à part : fuseau brillant entre biceps et coraco-brachial.", "Suivez chaque nerf en distal pour confirmer son identité.", "Injection périartérielle postérieure et superficielle, puis injection dédiée au musculo-cutané."],
+    volume: '15 à 25 mL au total, dont 3 à 5 mL pour le musculo-cutané.',
+    complications: ["Ponction vasculaire et injection intravasculaire (plusieurs veines)", "Hématome (site compressible)", "Lésion nerveuse"],
+    ci: "Infection ou adénopathies axillaires, impossibilité d'abduction du bras.",
+    pieges: ["Oublier le musculo-cutané : douleur au bord latéral de l'avant-bras, garrot mal toléré.", "Le renforcement postérieur à l'artère imite le nerf radial : vérifiez en balayant."],
+    retenir: "4 nerfs, au moins 2 injections : autour de l'artère + musculo-cutané."
+  }
+},
+{
+  id: 'femoral', nom: 'Bloc fémoral', groupe: 'Membre inférieur', region: 'hanche', pos: [212, 226, 0],
+  axes: [['latéral', 'médial'], ['proximal', 'distal']], prof: 40, graisse: 9, planA: true, barriere: 'fi',
+  formes: [
+    E('ip', 'Muscle ilio-psoas', 'muscle', y => [-7, 32.5, 17, 9]),
+    S('fl', 'Fascia lata', 'fascia', (x, y) => 11.5),
+    S('fi', 'Fascia iliaca', 'fascia', (x, y) => x < 4 ? 17.8 + 0.004 * (x - 4) ** 2 : x < 15 ? 17.8 + (x - 4) * 0.9 : NaN, { e: 0.6 }),
+    E('vf', 'Veine fémorale', 'veine', y => [21.5, 22.5, 5.2, 4.4]),
+    E('afp', 'Artère fémorale profonde', 'artere', y => y > 13 ? [6.5 - 0.1 * (y - 13), 25 + 0.12 * (y - 13), 2.6, 2.6] : null),
+    E('af', 'Artère fémorale', 'artere', y => [11.4, 18.6, y > 13 ? 3.4 : 4.3, y > 13 ? 3.4 : 4.3]),
+    E('nf', 'Nerf fémoral', 'nerf', y => y > 18 ? [-2, 21.6, 3, 1.4] : [-1, 21.4, 5, 2]),
+  ],
+  cibles: [{ id: 'nf' }], ml: 15, aiguille: { cote: -1, pointes: [[-7.6, 21, 15]] },
+  vu: ['nf', 'af', 'vf', 'fi', 'ip'],
+  fiche: {
+    resume: "Le nerf fémoral, en dehors de l'artère et sous le fascia iliaca.",
+    indications: ["Analgésie de fracture du fémur", "Chirurgie du genou et de la face antérieure de cuisse", "Rupture quadricipitale, avec sciatique pour la jambe"],
+    territoire: "Face antérieure de cuisse, genou antérieur, face médiale de jambe (saphène).",
+    sonde: 'Linéaire, transversale, au pli inguinal', profondeur: '2 à 4 cm', aig: '50 à 80 mm, dans le plan, de latéral à médial',
+    position: "Décubitus dorsal, membre en légère rotation latérale.",
+    etapes: ["Repérez l'artère fémorale au pli inguinal ; la veine, compressible, est médiale.", "Si vous voyez deux artères, vous êtes trop distal : remontez avant la bifurcation.", "Suivez le fascia iliaca, ligne brillante qui passe devant le nerf et sous l'artère.", "Le nerf est un triangle brillant aplati, posé sur le psoas ; basculez la sonde pour le révéler.", "Traversez le fascia iliaca en dehors du nerf et injectez : le liquide doit soulever ou entourer le nerf."],
+    volume: '10 à 20 mL.',
+    complications: ["Déficit du quadriceps : risque de chute", "Ponction artérielle, hématome", "Lésion nerveuse"],
+    ci: "Pontage fémoral (relative), infection inguinale.",
+    pieges: ["Un ganglion inguinal ressemble au nerf : il disparaît quand on balaie.", "Liquide au-dessus du fascia iliaca = échec assuré."],
+    retenir: "De latéral à médial : Nerf, Artère, Veine. Et le nerf est SOUS le fascia iliaca."
+  }
+},
+{
+  id: 'iliofascial', nom: 'Bloc ilio-fascial supra-inguinal', groupe: 'Membre inférieur', region: 'hanche', pos: [140, 146, 78],
+  axes: [['crânial', 'caudal'], ['médial', 'latéral']], prof: 45, graisse: 7,
+  formes: [
+    S('il', 'Os iliaque', 'os', (x, y) => 37 + 0.004 * (x - 5) ** 2 - Math.max(0, y - 6) * 1.1),
+    C('ilq', 'Muscle iliaque', 'muscle', (x, y) => 21.8 + 0.004 * x * x, (x, y) => 36.4 + 0.004 * (x - 5) ** 2 - Math.max(0, y - 6) * 1.1),
+    E('oi', 'Oblique interne', 'muscle', y => [-16, 14.5, 15, 5, 0, -0.004]),
+    E('sar', 'Sartorius', 'muscle', y => [17, 13.8, 15, 5.2, 0, -0.004]),
+    S('fi', 'Fascia iliaca', 'fascia', (x, y) => 21 + 0.004 * x * x, { plan: true, e: 0.6 }),
+    E('aci', 'Artère circonflexe iliaque profonde', 'artere', y => [-3, 18, 1.1, 1.1]),
+  ],
+  cibles: [{ id: 'fi', ml: 25 }], ml: 30, aiguille: { cote: 1, pointes: [[2, 21.3, 30]] },
+  vu: ['oi', 'sar', 'fi', 'ilq', 'aci'],
+  fiche: {
+    resume: "Un bloc de plan à grand volume, repéré par l'image du « nœud papillon ».",
+    indications: ["Fracture de l'extrémité supérieure du fémur, dès les urgences", "Prothèse et chirurgie de hanche", "Chirurgie du fémur"],
+    territoire: "Nerf fémoral et cutané latéral de cuisse. L'atteinte de l'obturateur est inconstante.",
+    sonde: 'Linéaire, parasagittale, en dedans de l\'épine iliaque antéro-supérieure (EIAS)', profondeur: '2 à 4 cm', aig: '80 à 100 mm, dans le plan, de caudal à crânial',
+    position: "Décubitus dorsal.",
+    etapes: ["Posez la sonde sur l'EIAS puis glissez en médial jusqu'au muscle iliaque.", "Cherchez le nœud papillon : oblique interne en crânial, sartorius en caudal.", "Le fascia iliaca est la ligne brillante qui recouvre le muscle iliaque.", "Repérez l'artère circonflexe iliaque profonde, superficielle au fascia.", "Entrez par le bord caudal, percez le fascia sous le ligament inguinal et décollez-le du muscle par hydrodissection vers le crâne."],
+    volume: '30 à 40 mL de solution diluée (par exemple ropivacaïne 2 mg/mL) : c\'est le volume qui fait la diffusion.',
+    complications: ["Injection intramusculaire (échec)", "Ponction de l'artère circonflexe iliaque profonde", "Toxicité systémique : gros volume, sujet âgé et léger", "Déficit du quadriceps"],
+    ci: "Infection locale, antécédent de chirurgie vasculaire inguinale (relative).",
+    pieges: ["Le liquide gonfle le muscle au lieu de décoller le fascia : reculez d'un millimètre.", "Toujours recalculer la dose maximale chez la personne âgée dénutrie."],
+    retenir: "Nœud papillon, passer sous le fascia iliaca, gros volume dilué."
+  }
+},
+{
+  id: 'peng', nom: 'Bloc PENG', groupe: 'Membre inférieur', region: 'hanche', pos: [176, 196, 28], convexe: true,
+  axes: [['latéral', 'médial'], ['proximal', 'distal']], prof: 75, graisse: 13,
+  formes: [
+    S('os', 'Branche ilio-pubienne', 'os', (x, y) => y > 13 ? 50 + 0.022 * (x + 2) ** 2 : 57 - 7 * Math.exp(-(((x + 24) / 9) ** 2)) - 4.5 * Math.exp(-(((x - 20) / 8) ** 2)) + 0.004 * x * x),
+    E('ip', 'Muscle ilio-psoas', 'muscle', y => [-1, 40, 25, 12]),
+    S('pp', 'Plan entre psoas et os', 'fascia', (x, y) => y > 13 ? NaN : entre(x, -17, 14, 55.6 - 7 * Math.exp(-(((x + 24) / 9) ** 2)) - 4.5 * Math.exp(-(((x - 20) / 8) ** 2)) + 0.004 * x * x), { plan: true, e: 0.5 }),
+    E('tp', 'Tendon du psoas', 'tendon', y => [4, 51.4, 4.6, 2.6]),
+    E('vf', 'Veine fémorale', 'veine', y => [36, 29, 5.5, 5]),
+    E('af', 'Artère fémorale', 'artere', y => [25, 27, 4.5, 4.5]),
+    E('nf', 'Nerf fémoral', 'nerf', y => [13.5, 27, 4.8, 2]),
+  ],
+  cibles: [{ id: 'pp', ml: 15 }], ml: 20, aiguille: { cote: -1, pointes: [[-4, 55.6, 20]] },
+  vu: ['tp', 'os', 'ip', 'af', 'nf'], tol: [5, 7],
+  fiche: {
+    resume: "PEricapsular Nerve Group : les branches articulaires de la hanche, avec épargne motrice relative.",
+    indications: ["Analgésie de fracture du col fémoral, avant installation en rachianesthésie", "Prothèse de hanche"],
+    territoire: "Capsule antérieure de hanche (branches du fémoral, de l'obturateur et de l'obturateur accessoire). Pas la peau : associer le cutané latéral de cuisse si besoin.",
+    sonde: 'Convexe basse fréquence, dans l\'axe de la branche ilio-pubienne', profondeur: '4 à 7 cm', aig: '80 à 100 mm, dans le plan, de latéral à médial',
+    position: "Décubitus dorsal.",
+    etapes: ["Placez la sonde transversale sur l'épine iliaque antéro-inférieure (EIAI).", "Tournez-la d'environ 45° pour l'aligner sur la branche ilio-pubienne.", "Identifiez l'EIAI en latéral, l'éminence ilio-pubienne en médial, et le tendon du psoas entre les deux.", "Vérifiez la position de l'artère et du nerf fémoral, superficiels et médiaux.", "Allez au contact osseux en dehors du tendon, puis injectez : le liquide soulève le tendon."],
+    volume: '20 mL.',
+    complications: ["Bloc moteur du quadriceps si diffusion vers le nerf fémoral (volume élevé, injection superficielle)", "Lésion du nerf fémoral ou des vaisseaux, uretère et vessie si trop médial"],
+    ci: "Trouble de l'hémostase (bloc profond), infection locale.",
+    pieges: ["Tête fémorale ronde visible = trop distal : remontez.", "Le tendon est très anisotrope : s'il est gris, basculez la sonde.", "L'épargne motrice n'est pas garantie : prévenez le risque de chute."],
+    retenir: "EIAI, éminence ilio-pubienne, tendon du psoas : injecter sous le tendon, au contact de l'os."
+  }
+},
+{
+  id: 'adducteurs', nom: 'Bloc au canal des adducteurs', groupe: 'Membre inférieur', region: 'cuisse', pos: [222, 200, 0],
+  axes: [['latéral', 'médial'], ['proximal', 'distal']], prof: 40, graisse: 7, planA: true, barriere: 'mva', opt: { tilt: 0.05 },
+  formes: [
+    E('fem', 'Fémur', 'os', y => [-20, 44, 9, 7]),
+    E('vm', 'Vaste médial', 'muscle', y => [-21, 25, 14, 11]),
+    E('add', 'Long adducteur', 'muscle', y => [21, 27, 14.5, 8]),
+    S('mva', 'Membrane vasto-adductrice', 'fascia', (x, y) => entre(x, -10, 11, 18.7), { e: 0.6 }),
+    E('sar', 'Sartorius', 'muscle', y => [1 + 0.3 * y, 13.2, 17, 4.6]),
+    E('vf', 'Veine fémorale', 'veine', y => [2, 31.4 + 0.08 * y, 3.6, 2.8]),
+    E('af', 'Artère fémorale', 'artere', y => [0.5, 24.4 + 0.08 * y, 3.3, 3.3]),
+    E('nvm', 'Nerf du vaste médial', 'nerf', y => [-6.6, 20.8, 1.1, 0.8], { tilt: 0.05 }),
+    E('sap', 'Nerf saphène', 'nerf', y => [-4.6 + 0.05 * y, 23.6, 1.3, 1.2], { tilt: 0.05 }),
+  ],
+  cibles: [{ id: 'sap' }], ml: 12, aiguille: { cote: -1, pointes: [[-3.8, 20.9, 12]] },
+  vu: ['sar', 'af', 'vm', 'add', 'sap'],
+  fiche: {
+    resume: "Le nerf saphène sous le sartorius : l'analgésie du genou qui laisse marcher.",
+    indications: ["Prothèse totale de genou, ligament croisé, arthroscopie", "Complément du sciatique poplité pour la cheville (face médiale)"],
+    territoire: "Genou antéro-médial, face médiale de jambe et de cheville. Bloc surtout sensitif.",
+    sonde: 'Linéaire, transversale, face médiale à mi-cuisse', profondeur: '2 à 4 cm', aig: '80 mm, dans le plan, de latéral à médial',
+    position: "Décubitus dorsal, cuisse en rotation latérale, genou légèrement fléchi.",
+    etapes: ["À mi-cuisse, trouvez l'artère fémorale sous le sartorius (muscle en bateau).", "Triangle du canal : vaste médial en latéral, long adducteur en médial, sartorius en toit.", "Le nerf saphène est souvent un petit point brillant, latéral à l'artère.", "Passez sous le sartorius, percez la membrane vasto-adductrice.", "Injectez en latéral de l'artère, le liquide vient la décoller."],
+    volume: '10 à 15 mL (jusqu\'à 20 mL). Un volume élevé peut diffuser vers le nerf fémoral.',
+    complications: ["Ponction de l'artère fémorale superficielle", "Faiblesse du quadriceps par diffusion proximale ou atteinte du nerf du vaste médial", "Myotoxicité (rare)"],
+    ci: "Infection locale.",
+    pieges: ["Trop proximal : l'artère est au bord du sartorius, vous êtes dans le triangle fémoral.", "Liquide entre sartorius et membrane = trop superficiel.", "Ne couvre pas le genou postérieur : l'iPACK le complète."],
+    retenir: "Artère sous le sartorius ; saphène en latéral ; quadriceps préservé."
+  }
+},
+{
+  id: 'poplite', nom: 'Bloc sciatique poplité', groupe: 'Membre inférieur', region: 'genou', pos: [208, 186, 0],
+  axes: [['médial', 'latéral'], ['proximal', 'distal']], prof: 45, graisse: 8, planA: true, opt: { tilt: 0.17 }, tol: [4, 6],
+  formes: [
+    S('fem', 'Fémur', 'os', (x, y) => 42.5 + 0.01 * (x + 4) ** 2),
+    E('sm', 'Semi-membraneux', 'muscle', y => [-22, 19, 14, 9.5]),
+    E('bf', 'Biceps fémoral', 'muscle', y => [23, 18, 14, 9.5]),
+    E('ap', 'Artère poplitée', 'artere', y => [-6, 34.5 - 0.12 * y, 3, 3]),
+    E('vp', 'Veine poplitée', 'veine', y => [-3.5, 28 - 0.12 * y, 3.8, 3]),
+    E('tib', 'Nerf tibial', 'nerf', y => [-1.6 - 0.04 * Math.max(0, y + 4), 18.5, 3.1, 2.7], { tilt: 0.17 }),
+    E('fib', 'Nerf fibulaire commun', 'nerf', y => [3.6 + 0.26 * Math.max(0, y + 4), 17.6 - 0.05 * Math.max(0, y + 4), 2.3, 2], { tilt: 0.17 }),
+  ],
+  cibles: [{ id: 'tib' }, { id: 'fib' }], ml: 20, aiguille: { cote: 1, pointes: [[6.8, 22.4, 20]] },
+  vu: ['tib', 'fib', 'ap', 'vp', 'bf'],
+  fiche: {
+    resume: "Le sciatique à sa division : tibial et fibulaire commun dans la même gaine.",
+    indications: ["Chirurgie du pied et de la cheville (avec le saphène)", "Tendon d'Achille, amputation distale"],
+    territoire: "Toute la jambe sous le genou, sauf la face médiale (nerf saphène).",
+    sonde: 'Linéaire, transversale, 5 à 8 cm au-dessus du pli poplité', profondeur: '2 à 4 cm', aig: '80 à 100 mm, dans le plan, de latéral à médial',
+    position: "Décubitus ventral, latéral, ou dorsal jambe surélevée.",
+    etapes: ["Au pli poplité, trouvez l'artère ; le nerf tibial est superficiel et latéral à elle.", "Basculez le faisceau vers les pieds : le nerf s'allume (anisotropie).", "Remontez jusqu'à voir le fibulaire commun rejoindre le tibial.", "Test utile : la flexion-extension de cheville fait bouger les deux nerfs (« balançoire »).", "Injectez dans la gaine paraneurale, entre les deux composantes, jamais dans un nerf."],
+    volume: '20 à 30 mL.',
+    complications: ["Injection intraneurale", "Ponction des vaisseaux poplités (plus profonds)", "Chute par pied tombant, escarre du talon"],
+    ci: "Risque de syndrome des loges : à discuter avec le chirurgien. Neuropathie évolutive.",
+    pieges: ["Nerf invisible ? C'est presque toujours la bascule, pas l'anatomie.", "Oublier le saphène : douleur à la malléole médiale."],
+    retenir: "Du superficiel au profond : Nerf, Veine, Artère. Piquer à la division, basculer vers les pieds."
+  }
+},
+{
+  id: 'erecteurs', nom: 'Bloc des érecteurs du rachis (ESP)', groupe: 'Tronc', region: 'dos', pos: [166, 178, 90],
+  axes: [['crânial', 'caudal'], ['médial', 'latéral']], prof: 45, graisse: 6, planA: true, tol: [5, 7],
+  formes: [
+    S('plv', 'Plèvre', 'plevre', (x, y) => y < -9 ? NaN : 40 - Math.max(0, y) * 0.22),
+    ...[-2, -1, 0, 1, 2].map(k => E('pt' + (k + 2), 'Processus transverse', 'os', y => y < -11 || y > 12 ? null : [k * 30, 31.5, 7.5, 4.5])),
+    ...[-2, -1, 0, 1, 2].map(k => E('cote' + (k + 2), 'Côte', 'os', y => y <= 12 ? null : [k * 30 + 4, 34, 5, 4])),
+    S('lam', 'Lames vertébrales', 'os', (x, y) => y < -11 ? 30 + 2.5 * Math.abs(((x + 300) % 30) / 15 - 1) : NaN),
+    C('tra', 'Trapèze', 'muscle', (x, y) => 7, (x, y) => 11),
+    C('rho', 'Rhomboïde', 'muscle', (x, y) => 11.7, (x, y) => 15.4),
+    C('ere', 'Érecteurs du rachis', 'muscle', (x, y) => 16.1, (x, y) => 25.9),
+    S('pe', 'Plan des érecteurs', 'fascia', (x, y) => y < -11 || y > 14 ? NaN : 26.3, { plan: true, e: 0.5 }),
+  ],
+  cibles: [{ id: 'pe', ml: 16, zone: (x, y) => Math.abs(((x + 315) % 30) - 15) < 10 }], ml: 20, aiguille: { cote: -1, pointes: [[0, 26.4, 20]] },
+  vu: ['tra', 'rho', 'ere', 'pt2', 'plv'],
+  fiche: {
+    resume: "Un bloc de plan simple, sur l'os : le processus transverse est votre butée.",
+    indications: ["Fractures de côtes, thoracotomie, thoracoscopie", "Chirurgie du sein, chirurgie cardiaque et abdominale (niveau adapté)", "Chirurgie du rachis"],
+    territoire: "Rameaux dorsaux surtout ; diffusion ventrale vers l'espace paravertébral variable. Niveau T4-T5 pour le thorax, T7-T8 pour l'abdomen.",
+    sonde: 'Linéaire (ou convexe si obèse), parasagittale, à 3 cm de la ligne médiane', profondeur: '2 à 5 cm', aig: '80 à 100 mm, dans le plan, de crânial à caudal',
+    position: "Assis, décubitus latéral ou ventral.",
+    etapes: ["Comptez les niveaux, posez la sonde sagittale près de la ligne médiane.", "Glissez en latéral : lames (dents de scie), puis processus transverses (rectangles), puis côtes (rondes, plèvre visible entre elles).", "Revenez sur les processus transverses.", "Identifiez trapèze, rhomboïde (jusqu'à T5-T6 environ), érecteurs du rachis.", "Contact osseux, puis injection : le muscle se décolle de l'os en bande."],
+    volume: '20 à 30 mL par côté. Attention à la dose totale en bilatéral.',
+    complications: ["Toxicité systémique (grands volumes)", "Pneumothorax si confusion côte / processus transverse", "Bloc d'efficacité variable"],
+    ci: "Infection au point de ponction. Souvent considéré comme superficiel, mais à discuter avec les recommandations en vigueur sous anticoagulant.",
+    pieges: ["Os rond et plèvre très nette = vous êtes sur une côte, trop latéral.", "Liquide qui gonfle le muscle = reculer ou aller au contact de l'os."],
+    retenir: "Trois muscles, un os rectangulaire, injection entre les deux."
+  }
+},
+{
+  id: 'pecs', nom: 'Blocs PECS I et II', groupe: 'Tronc', region: 'cou', pos: [98, 326, 118],
+  axes: [['crânio-médial', 'caudo-latéral'], ['médial', 'latéral']], prof: 40, graisse: 5, tol: [5, 8],
+  formes: [
+    S('plv', 'Plèvre', 'plevre', (x, y) => 35.5 + 0.004 * x * x),
+    E('c2', '2e côte', 'os', y => [-46, 32, 6.5, 4]),
+    E('c3', '3e côte', 'os', y => [-17 + 0.2 * y, 31, 6.5, 4]),
+    E('c4', '4e côte', 'os', y => [12 + 0.2 * y, 31, 6.5, 4]),
+    E('c5', '5e côte', 'os', y => [41, 31, 6.5, 4]),
+    C('sa', 'Dentelé antérieur', 'muscle', (x, y) => 21, (x, y) => 21 + 5 * Echo.clamp((x + 20) / 10, 0, 1)),
+    C('gp', 'Grand pectoral', 'muscle', (x, y) => 5.8, (x, y) => 13.4),
+    C('pp', 'Petit pectoral', 'muscle', (x, y) => 14.4, (x, y) => 20 - Math.max(0, x - 8) * 0.12),
+    S('p1', 'Plan grand / petit pectoral', 'fascia', (x, y) => 13.7, { plan: true, e: 0.4 }),
+    S('p2', 'Plan petit pectoral / dentelé', 'fascia', (x, y) => 20.4, { plan: true, e: 0.4 }),
+    E('ata', 'Artère thoraco-acromiale', 'artere', y => [-9, 13.9, 1.2, 1]),
+  ],
+  cibles: [{ id: 'p1', ml: 8 }, { id: 'p2', ml: 14 }], ml: 30, aiguille: { cote: -1, pointes: [[8, 20.6, 20], [2, 13.9, 10]] },
+  vu: ['gp', 'pp', 'sa', 'c4', 'ata'],
+  fiche: {
+    resume: "Deux plans interfasciaux pour le sein : entre les pectoraux, puis sous le petit pectoral.",
+    indications: ["Mastectomie, tumorectomie, curage axillaire", "Prothèse mammaire (PECS I), chambre implantable, pacemaker"],
+    territoire: "PECS I : nerfs pectoraux médial et latéral. PECS II : ajoute les rameaux latéraux des intercostaux (T2-T6) et le thoracique long. La région parasternale n'est pas couverte.",
+    sonde: 'Linéaire, sous la clavicule latérale puis vers la ligne axillaire antérieure (3e-4e côtes)', profondeur: '1 à 3 cm', aig: '80 mm, dans le plan, de crânio-médial à caudo-latéral',
+    position: "Décubitus dorsal, bras en abduction.",
+    etapes: ["Partez sous la clavicule, comptez les côtes jusqu'à la 3e puis la 4e.", "Identifiez grand pectoral, petit pectoral, dentelé antérieur, côte, plèvre.", "Doppler : l'artère thoraco-acromiale chemine entre les pectoraux.", "PECS II d'abord (le plus profond) : pointe entre petit pectoral et dentelé, à hauteur de la 4e côte.", "Puis PECS I au retrait, entre les deux pectoraux."],
+    volume: '10 mL (PECS I) + 20 mL (PECS II).',
+    complications: ["Pneumothorax : gardez la côte derrière la cible", "Ponction de l'artère thoraco-acromiale", "Toxicité systémique", "Paralysie du thoracique long (scapula alata transitoire)"],
+    ci: "Infection locale. Prévenir le chirurgien : le liquide gêne parfois le bistouri électrique et le test du thoracique long.",
+    pieges: ["Injecter d'abord en superficiel dégrade l'image du plan profond.", "Sein interne douloureux : compléter par un bloc parasternal."],
+    retenir: "PECS I = 10 mL entre pectoraux ; PECS II = + 20 mL sur le dentelé, 4e côte."
+  }
+},
+{
+  id: 'tap', nom: 'TAP bloc', groupe: 'Tronc', region: 'abdomen', pos: [95, 205, 0],
+  axes: [['latéral', 'médial'], ['crânial', 'caudal']], prof: 40, graisse: 9, tol: [7, 14],
+  formes: (() => {
+    const k = x => Echo.clamp((34 - x) / 16, 0, 1);
+    return [
+      S('per', 'Péritoine et intestin', 'perit', (x, y) => x > 34 ? 24 : 24 + 4.6 * k(x)),
+      E('gd', 'Grand droit', 'muscle', y => [55, 17.5, 19, 5]),
+      C('oe', 'Oblique externe', 'muscle', (x, y) => 9.8, (x, y) => 9.8 + 4.8 * k(x)),
+      C('oi', 'Oblique interne', 'muscle', (x, y) => 10.4 + 5 * k(x), (x, y) => 10.4 + 12.8 * k(x)),
+      C('tr', 'Transverse de l\'abdomen', 'muscle', (x, y) => 11.4 + 12.8 * k(x), (x, y) => 11.4 + 16.6 * k(x)),
+      S('pl', 'Plan transverse (TAP)', 'fascia', (x, y) => x > 34 ? NaN : 10.9 + 12.8 * k(x), { plan: true, e: 0.6 }),
+    ];
+  })(),
+  cibles: [{ id: 'pl', ml: 15 }], ml: 20, aiguille: { cote: 1, pointes: [[-2, 23.8, 20]] },
+  vu: ['oe', 'oi', 'tr', 'per'],
+  fiche: {
+    resume: "Transversus Abdominis Plane : l'anesthésique entre oblique interne et transverse.",
+    indications: ["Césarienne sans morphine intrathécale", "Appendicectomie, hernie inguinale, colectomie, transplantation rénale", "Chirurgie abdominale quand la péridurale est contre-indiquée"],
+    territoire: "Paroi sous-ombilicale (T10-L1) par voie latérale ; voie sous-costale pour T6-T9. Analgésie pariétale seulement, pas viscérale.",
+    sonde: 'Linéaire, transversale, entre rebord costal et crête iliaque, ligne axillaire moyenne', profondeur: '2 à 4 cm', aig: '80 à 100 mm, dans le plan, de médial à latéral',
+    position: "Décubitus dorsal, opérateur en face de l'écran.",
+    etapes: ["Partez de la ligne médiane : linea alba, puis grand droit.", "Glissez en latéral : trois muscles apparaissent, du superficiel au profond.", "Oblique externe, oblique interne (le plus épais), transverse (le plus fin et sombre).", "Dessous : péritoine et intestin mobile.", "Pointe entre oblique interne et transverse ; le liquide forme une lentille qui repousse le transverse vers le bas."],
+    volume: '15 à 20 mL par côté, solution diluée. Calculer la dose totale en bilatéral.',
+    complications: ["Injection intrapéritonéale, plaie digestive ou hépatique", "Toxicité systémique en bilatéral, surtout chez la femme enceinte", "Parésie fémorale transitoire (diffusion)"],
+    ci: "Infection ou cicatrice pariétale au site.",
+    pieges: ["Deux plans se ressemblent : comptez toujours trois muscles.", "Injection intramusculaire : image floue, sans lentille nette."],
+    retenir: "3 muscles, cible entre le 2e et le 3e. Analgésie de paroi, pas des viscères."
+  }
+},
+{
+  id: 'grand-droit', nom: 'Bloc de la gaine des grands droits', groupe: 'Tronc', region: 'abdomen', pos: [195, 145, 0],
+  axes: [['latéral', 'médial'], ['crânial', 'caudal']], prof: 35, graisse: 8, planA: true, tol: [6, 14],
+  formes: (() => {
+    const bas = x => 15.4 + 5 * Math.sqrt(Math.max(0, 1 - (x / 20) ** 2));
+    return [
+      S('per', 'Péritoine et intestin', 'perit', (x, y) => Math.abs(x) < 20 ? bas(x) + 3.6 : 19.4),
+      E('gd2', 'Grand droit controlatéral', 'muscle', y => [45, 15, 20, 5]),
+      C('obl', 'Muscles larges', 'muscle', (x, y) => 11, (x, y) => x < -21 ? 11 + Math.min(7.5, (-21 - x) * 0.8) : 11),
+      E('gd', 'Grand droit', 'muscle', y => [0, 15, 20, 5]),
+      S('la', 'Linea alba', 'fascia', (x, y) => entre(x, 20, 25, 14), { e: 1.6 }),
+      S('ft', 'Fascia transversalis', 'fascia', (x, y) => entre(x, -19, 19.5, bas(x) + 1.9), { e: 0.4 }),
+      S('gp', 'Feuillet postérieur de la gaine', 'fascia', (x, y) => entre(x, -19, 19.5, bas(x)), { plan: true, e: 0.6 }),
+      E('ep', 'Artère épigastrique', 'artere', y => [4, 18, 1, 0.8]),
+    ];
+  })(),
+  cibles: [{ id: 'gp', ml: 11 }], ml: 15, aiguille: { cote: -1, pointes: [[-7, 20.1, 15]] },
+  vu: ['gd', 'gp', 'ft', 'per', 'ep'],
+  fiche: {
+    resume: "L'analgésie de la ligne médiane : entre le muscle grand droit et son feuillet postérieur.",
+    indications: ["Laparotomie médiane, hernie ombilicale", "Cœlioscopie (trocart ombilical), sténose du pylore chez l'enfant"],
+    territoire: "Paroi médiane, dermatomes T7 à T11 environ. Bilatéral obligatoire. Pas d'analgésie viscérale.",
+    sonde: 'Linéaire, transversale, au-dessus de l\'ombilic, bord latéral du grand droit', profondeur: '1 à 3 cm', aig: '50 à 80 mm, dans le plan, de latéral à médial',
+    position: "Décubitus dorsal.",
+    etapes: ["Repérez la linea alba puis glissez en latéral sur le grand droit.", "Restez au-dessus de la ligne arquée : en dessous, il n'y a plus de feuillet postérieur.", "Sous le muscle, deux lignes brillantes (« rails ») : feuillet postérieur et fascia transversalis.", "Doppler : artère épigastrique dans ou sous le muscle.", "Injectez entre muscle et feuillet postérieur : le muscle se soulève."],
+    volume: '10 à 20 mL par côté, solution diluée.',
+    complications: ["Injection intrapéritonéale, plaie intestinale", "Ponction de l'artère épigastrique, hématome", "Toxicité systémique (bilatéral)"],
+    ci: "Infection pariétale.",
+    pieges: ["Le péritoine est à quelques millimètres : pointe toujours visible.", "Injection intramusculaire = échec : cherchez le décollement net."],
+    retenir: "Muscle au-dessus, feuillet postérieur en dessous, toujours des deux côtés, au-dessus de la ligne arquée."
+  }
+},
+];
+if (typeof module !== 'undefined') module.exports = { BLOCS, onde };
+</script>
+<script>
+/* Vues du corps (400 x 400, 1,6 px par mm). Patient côté droit, sauf le dos (gauche). */
+const PX_MM = 1.6;
+const lig = d => `<path class="relief" d="${d}"/>`, osl = d => `<path class="osl" d="${d}"/>`, txt = (x, y, t, a = 'middle') => `<text x="${x}" y="${y}" text-anchor="${a}">${t}</text>`;
+const peau = d => `<path class="peau" d="${d}"/>`;
+const CORPS = {
+  cou: peau('M150 -5C160 60 152 112 118 150C88 178 40 190 14 226C2 246 -5 280 -5 300V405H405V-5Z')
+    + lig('M405 62C350 92 290 84 236 44C214 28 200 12 196 -5') + lig('M212 34C232 100 262 170 292 222') + lig('M252 62C268 120 288 180 304 218') + lig('M30 300C52 330 66 366 70 405')
+    + osl('M292 232C250 214 196 238 150 236C112 234 80 218 48 224') + lig('M300 236C306 242 316 242 322 236') + `<circle class="osp" cx="52" cy="262" r="6"/>`
+    + txt(118, 224, 'Clavicule') + txt(300, 150, 'SCM', 'start') + txt(26, 284, 'Coracoïde', 'start') + txt(330, 262, 'Sternum'),
+  aisselle: peau('M-5 128C80 118 170 104 260 92C310 84 360 60 405 50V405H300C296 350 288 318 262 300C190 306 90 296 -5 280Z')
+    + lig('M-5 170C70 158 150 160 226 176') + lig('M262 300C254 272 258 236 282 204') + lig('M300 330C318 280 330 240 330 200') + `<path class="pouls" d="M20 212C100 206 190 208 290 196"/>`
+    + txt(90, 150, 'Biceps') + txt(90, 266, 'Triceps') + txt(330, 180, 'Aisselle') + txt(60, 226, 'Pouls axillaire'),
+  abdomen: peau('M52 -5C60 60 44 130 48 200C50 250 34 300 30 405H405V-5Z')
+    + osl('M232 40C190 60 140 120 66 142') + osl('M42 282C62 262 88 262 104 284') + lig('M232 60V200') + lig('M160 70C146 140 150 220 178 300') + `<ellipse class="osp" cx="232" cy="216" rx="7" ry="9"/>`
+    + txt(120, 84, 'Rebord costal') + txt(70, 306, 'Crête iliaque', 'start') + txt(248, 220, 'Ombilic', 'start') + txt(240, 100, 'Ligne médiane', 'start'),
+  hanche: peau('M70 -5C66 60 58 110 52 170C44 250 52 330 60 405H288C296 350 306 310 330 280C340 310 344 360 346 405H405V-5Z')
+    + osl('M110 128C150 160 230 210 300 234') + `<circle class="osp" cx="110" cy="128" r="8"/><circle class="osp" cx="302" cy="235" r="6"/><path class="pouls" d="M214 176C226 200 234 250 240 330"/>`
+    + txt(98, 108, 'EIAS') + txt(314, 240, 'Pubis', 'start') + txt(236, 178, 'Ligament inguinal', 'start') + txt(224, 316, 'Pouls fémoral', 'end'),
+  cuisse: peau('M70 -5C76 90 100 210 124 300C130 330 132 370 134 405H284C286 360 292 330 304 296C328 210 342 90 346 -5Z')
+    + lig('M100 -5C140 90 240 200 292 320') + lig('M130 -5C176 90 262 190 302 290') + `<ellipse class="relief" cx="206" cy="362" rx="34" ry="30"/>`
+    + txt(206, 366, 'Rotule') + txt(150, 200, 'Quadriceps') + txt(264, 120, 'Sartorius', 'start'),
+  genou: peau('M96 -5C100 90 116 200 124 290C120 330 108 360 104 405H318C316 360 302 330 296 290C304 200 322 90 326 -5Z')
+    + lig('M136 292C158 230 184 160 204 96') + lig('M286 292C262 230 236 160 212 96') + osl('M124 296C170 310 250 310 296 296')
+    + txt(208, 326, 'Pli poplité') + txt(120, 190, 'Semi-membraneux', 'start') + txt(304, 190, 'Biceps', 'end'),
+  dos: peau('M-5 40C60 30 120 24 170 -5H258C308 24 370 30 405 40V405H-5Z')
+    + osl('M52 110C90 100 120 104 134 112C130 160 116 210 96 246C74 200 58 150 52 110Z') + osl('M376 110C338 100 308 104 294 112C298 160 312 210 332 246C354 200 370 150 376 110Z')
+    + [...Array(13)].map((_, i) => `<circle class="osp" cx="214" cy="${34 + i * 29}" r="4.5"/>`).join('') + txt(88, 138, 'Scapula') + txt(226, 40, 'Épineuses', 'start'),
+};
+// monde (mm) <-> dessin du corps
+function versCorps(b, x, y) { const a = b.pos[2] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [b.pos[0] + PX_MM * (x * c - y * s), b.pos[1] + PX_MM * (x * s + y * c)]; }
+function depuisCorps(b, X, Y) { const a = b.pos[2] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), dx = (X - b.pos[0]) / PX_MM, dy = (Y - b.pos[1]) / PX_MM; return [dx * c + dy * s, -dx * s + dy * c]; }
+function dessinSonde(b, p) {
+  const [X, Y] = versCorps(b, p.x, p.y), l = Math.min(80, Echo.largeur(b) * PX_MM);
+  return `<g transform="translate(${X.toFixed(1)} ${Y.toFixed(1)}) rotate(${(b.pos[2] + p.rot * 57.296).toFixed(1)})"><rect class="ombre" x="${-l / 2}" y="-6" width="${l}" height="18" rx="8"/><rect class="sonde" x="${-l / 2}" y="${(-8 - p.tilt * 20).toFixed(1)}" width="${l}" height="16" rx="7"/><circle class="repere" cx="${-l / 2 + 7}" cy="${(-p.tilt * 20).toFixed(1)}" r="3.4"/></g>`;
+}
+function svgCorps(b, dedans, id = '') {
+  return `<svg class="corps" ${id && `id="${id}"`} viewBox="0 0 400 400" role="img" aria-label="Zone de ponction : ${b.nom}"><defs><radialGradient id="gp${id}" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#e9b48f"/><stop offset="1" stop-color="#b97d5b"/></radialGradient></defs><g style="--peau:url(#gp${id})">${CORPS[b.region]}</g><g class="dyn">${dedans || ''}</g></svg>`;
+}
+</script>
+<script>
+{
+const $ = (q, r = document) => r.querySelector(q), vue = $('#vue'), DEG = 57.296, clamp = Echo.clamp;
+const liste = a => `<ul>${a.map(x => `<li>${x}</li>`).join('')}</ul>`;
+const stock = { lire(k, d) { try { return JSON.parse(localStorage.getItem('alr-' + k)) ?? d; } catch { return d; } }, ecrire(k, v) { try { localStorage.setItem('alr-' + k, JSON.stringify(v)); } catch { /* stockage indisponible */ } } };
+const PRODUITS = [
+  { n: 'Ropivacaïne 2 mg/mL', c: 2, max: 3 }, { n: 'Ropivacaïne 3,75 mg/mL (diluée)', c: 3.75, max: 3 }, { n: 'Ropivacaïne 7,5 mg/mL', c: 7.5, max: 3 },
+  { n: 'Lidocaïne adrénalinée 10 mg/mL', c: 10, max: 7 }, { n: 'Mépivacaïne 15 mg/mL', c: 15, max: 5 },
+];
+const COUL = { nerf: '#ffd257', racine: '#ffd257', artere: '#ff7b72', veine: '#83aeff', os: '#ffffff', plevre: '#7ff0ff', perit: '#7ff0ff', muscle: '#f3b3a6', tendon: '#f4efcf', fascia: '#5fe3d3' };
+const fr = (x, d = 0) => x.toLocaleString('fr-FR', { maximumFractionDigits: d });
+
+// ---------- Affichage de l'image d'écho sur un canvas ----------
+const tampon = document.createElement('canvas'); tampon.width = Echo.NR; tampon.height = Echo.NS;
+const HAUT = Echo.R_CONVEXE * (1 - Math.cos(Echo.DEMI_ANGLE)), luts = {};
+const taille = (b, prof) => b.convexe ? [Echo.R_CONVEXE + prof, prof + HAUT] : [40, prof];
+function secteur(im, b, prof, w, h) {
+  const k = [prof, w, h].join(); let L = luts[k];
+  if (!L) {
+    L = luts[k] = new Int32Array(w * h); const [mw, mh] = taille(b, prof);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const u = (x / w - 0.5) * mw, z = y / h * mh - HAUT + Echo.R_CONVEXE, i = (Math.atan2(u, z) / Echo.DEMI_ANGLE + 1) / 2 * (Echo.NR - 1), s = (Math.hypot(u, z) - Echo.R_CONVEXE) / prof * Echo.NS;
+      L[y * w + x] = i >= 0 && i <= Echo.NR - 1 && s >= 0 && s < Echo.NS ? ((s | 0) * Echo.NR + Math.round(i)) * 4 : -1;
+    }
+  }
+  const o = new ImageData(w, h), d = o.data, a = im.rgba;
+  for (let p = 0, q = 0; p < L.length; p++, q += 4) { const j = L[p]; if (j >= 0) { d[q] = a[j]; d[q + 1] = a[j + 1]; d[q + 2] = a[j + 2]; d[q + 3] = 255; } }
+  return o;
+}
+const tampon2 = document.createElement('canvas');
+function afficher(cv, im, b, prof) {
+  const g = cv.getContext('2d'), W = cv.width, H = cv.height, [mw, mh] = taille(b, prof), k = Math.min(W / mw, H / mh), w = mw * k, h = mh * k, x0 = (W - w) / 2;
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  if (b.convexe) { const e = Math.min(1, 620 / w), tw = Math.round(w * e), th = Math.round(h * e); tampon2.width = tw; tampon2.height = th; tampon2.getContext('2d').putImageData(secteur(im, b, prof, tw, th), 0, 0); g.drawImage(tampon2, x0, 0, w, h); }
+  else { tampon.getContext('2d').putImageData(new ImageData(im.rgba, Echo.NR, Echo.NS), 0, 0); g.drawImage(tampon, x0, 0, w, h); }
+  const px = (u, z) => [x0 + w / 2 + u * k, (z + (b.convexe ? HAUT : 0)) * k];
+  const ray = (i, s) => { const z = s / Echo.NS * prof; if (!b.convexe) return px((i / (Echo.NR - 1) - 0.5) * 40, z); const t = (i / (Echo.NR - 1) * 2 - 1) * Echo.DEMI_ANGLE; return px((Echo.R_CONVEXE + z) * Math.sin(t), (Echo.R_CONVEXE + z) * Math.cos(t) - Echo.R_CONVEXE); };
+  return { g, W, H, x0, w, h, k, px, ray };
+}
+function annoter(A, im, r) {
+  const { g, x0, w, h } = A, fs = clamp(w / 34, 10.5 * r, 15 * r), vus = new Set(), L = [];
+  g.font = `600 ${fs}px Montserrat, system-ui, sans-serif`; g.textBaseline = 'middle';
+  for (const s of [...im.stats].sort((a, c) => c.n - a.n)) {
+    if (s.n < 14 || vus.has(s.sh.n)) continue; vus.add(s.sh.n);
+    const [x, y] = A.ray(s.i, s.s), petit = !['muscle', 'os', 'plevre', 'perit', 'fascia'].includes(s.sh.t), lt = g.measureText(s.sh.n).width;
+    let tx = x - lt / 2; let dy = s.sh.t === 'os' || s.sh.t === 'plevre' ? fs * 1.6 : 0; if (petit) { const g1 = x - lt - 4.2 * fs, d1 = x + 4.2 * fs, gOk = g1 > x0 + 4 * r, dOk = d1 + lt < x0 + w - 4 * r; tx = x < x0 + w / 2 ? g1 : d1; if (!(x < x0 + w / 2 ? gOk : dOk)) dy = -3 * fs; }
+    if (s.sh.t === 'fascia') tx = s.i > Echo.NR * 0.75 ? x0 + w - lt - 8 * r : x0 + 8 * r;
+    L.push({ s, x, y: y + dy, oy: y, petit, lt, tx: clamp(tx, x0 + 4 * r, x0 + w - lt - 4 * r) });
+  }
+  L.sort((a, c) => a.y - c.y); const poses = [];
+  for (const l of L) {
+    l.ty = l.y; let tour = 0;
+    while (tour++ < 30) { const c = poses.find(p => Math.abs(p.ty - l.ty) < fs * 1.25 && l.tx < p.tx + p.lt + 6 && p.tx < l.tx + l.lt + 6); if (!c) break; l.ty = c.ty + fs * 1.3; }
+    l.ty = Math.min(l.ty, h - fs * 0.7); poses.push(l);
+    const c = COUL[l.s.sh.t];
+    if (l.petit) { g.strokeStyle = c; g.lineWidth = 1.2 * r; g.beginPath(); g.moveTo(l.tx > l.x ? l.tx - 3 : l.tx + l.lt < l.x ? l.tx + l.lt + 3 : l.x, l.ty); g.lineTo(l.x, l.oy); g.stroke(); g.fillStyle = c; g.beginPath(); g.arc(l.x, l.oy, 2.4 * r, 0, 7); g.fill(); }
+    g.lineWidth = 3.5 * r; g.strokeStyle = 'rgba(0,0,0,.85)'; g.lineJoin = 'round'; g.strokeText(l.s.sh.n, l.tx, l.ty); g.fillStyle = c; g.fillText(l.s.sh.n, l.tx, l.ty);
+  }
+}
+const sondeIdeale = b => ({ x: 0, y: 0, rot: 0, tilt: 0, ...(b.opt || {}) });
+function trajet(A, b, r) {      // trajet d'aiguille conseillé, en pointillés
+  const p = sondeIdeale(b), g = A.g; g.save(); g.setLineDash([7 * r, 6 * r]); g.strokeStyle = '#19C3B1'; g.fillStyle = '#19C3B1'; g.lineWidth = 2.2 * r;
+  for (const [x, z] of b.aiguille.pointes) { const Z = z + onde(x, p.y), a = A.px(b.aiguille.cote * (Echo.largeur(b) / 2 + 2), 0), t = A.px(x, Z); g.beginPath(); g.moveTo(...a); g.lineTo(...t); g.stroke(); g.beginPath(); g.arc(t[0], t[1], 4.5 * r, 0, 7); g.fill(); }
+  g.restore();
+}
+function cotes(A, b, p, r) {
+  const { g, x0, w } = A; g.font = `600 ${11.5 * r}px Montserrat, system-ui, sans-serif`; g.textBaseline = 'top'; const [a, z] = b.axes[0];
+  g.lineWidth = 3 * r; g.strokeStyle = 'rgba(0,0,0,.8)'; g.fillStyle = '#fff'; g.beginPath(); g.arc(x0 + 10 * r, 12 * r, 4 * r, 0, 7); g.fillStyle = '#19C3B1'; g.fill(); g.fillStyle = '#fff';
+  const l = g.measureText(z).width; if (Math.abs(p.rot) < 0.8) { g.strokeText(a, x0 + 19 * r, 6 * r); g.fillText(a, x0 + 19 * r, 6 * r); g.strokeText(z, x0 + w - l - 8 * r, 6 * r); g.fillText(z, x0 + w - l - 8 * r, 6 * r); }
+}
+function caler(cv, b, prof, maxH) {
+  const r = Math.min(2, devicePixelRatio || 1), W = cv.parentElement.clientWidth, [mw, mh] = taille(b, prof), H = Math.min(maxH || 1e9, W * mh / mw);
+  const a = Math.round(W * r), h = Math.round(H * r); if (cv.width !== a || cv.height !== h) { cv.width = a; cv.height = h; cv.style.height = H + 'px'; } return r;
+}
+function vignette(cv, b, legende) {
+  const p = sondeIdeale(b), im = Echo.rendre(b, { sonde: p, prof: b.prof, depots: [], pouls: 0.4, teinte: legende }), r = caler(cv, b, b.prof), A = afficher(cv, im, b, b.prof);
+  if (legende) { trajet(A, b, r); annoter(A, im, r); } if (legende !== null) cotes(A, b, p, r);
+}
+
+// ---------- Accueil ----------
+let arret = () => {};
+function accueil() {
+  $('#fil').innerHTML = ''; const best = stock.lire('scores', {}), groupes = [...new Set(BLOCS.map(b => b.groupe))];
+  vue.innerHTML = `<section class="intro"><div><h1>Simulateur d'ALR échoguidée</h1><p>Votre souris est la sonde, votre clavier tient l'aiguille. Lisez la fiche du bloc, trouvez la coupe, puis ponctionnez.</p><p class="legere">13 blocs, dont les 7 du « Plan A » de RA-UK, à maîtriser en premier.</p><a class="bouton" href="#fiche-femoral">Commencer par le bloc fémoral</a></div><div class="ecran"><canvas id="demo" aria-label="Échographie simulée du creux fémoral"></canvas></div></section>`
+    + groupes.map(g => `<section class="groupe"><h2>${g}</h2><div class="grille">${BLOCS.filter(b => b.groupe === g).map(b => `<a class="carte" href="#fiche-${b.id}"><div class="vig"><canvas data-b="${b.id}"></canvas></div><div class="ct"><h3>${b.nom}</h3><p>${b.fiche.resume}</p><p class="etat">${b.planA ? '<span class="pa">Plan A</span>' : ''}${best[b.id] !== undefined ? `<span>Meilleur score : ${best[b.id]}/100</span>` : ''}</p></div></a>`).join('')}</div></section>`).join('');
+  document.querySelectorAll('.vig canvas').forEach(cv => {
+    const b = BLOCS.find(b => b.id === cv.dataset.b), im = Echo.rendre(b, { sonde: sondeIdeale(b), prof: b.prof, depots: [], pouls: 0.4 }), [mw, mh] = taille(b, b.prof);
+    const W = cv.parentElement.clientWidth * 1.5; cv.width = W; cv.height = W * mh / mw; afficher(cv, im, b, b.prof);
+  });
+  const b = BLOCS.find(b => b.id === 'femoral'), cv = $('#demo'); let id, t0 = 0; const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const f = t => { if (t - t0 > 40) { t0 = t; const s = t / 1000, p = { x: 7 + (calme ? 0 : 4 * Math.sin(s * 0.5)), y: calme ? 0 : 5 * Math.sin(s * 0.33), rot: 0, tilt: 0 }; const im = Echo.rendre(b, { sonde: p, prof: 40, depots: [], pouls: pouls(s), resp: Math.sin(s * 1.6), doppler: true, teinte: true }); const r = caler(cv, b, 40), A = afficher(cv, im, b, 40); annoter(A, im, r); } if (!calme) id = requestAnimationFrame(f); };
+  id = requestAnimationFrame(t => { t0 = -99; f(t); }); arret = () => cancelAnimationFrame(id);
+}
+const pouls = s => { const p = s * 1.15 % 1; return p < 0.14 ? p / 0.14 : Math.exp(-(p - 0.14) * 5); };
+
+// ---------- Fiche ----------
+const choix = (b, courant) => `<label class="choix">Bloc <select id="choix">${BLOCS.map(x => `<option value="${x.id}" ${x === b ? 'selected' : ''}>${x.nom}</option>`).join('')}</select></label>`;
+function brancherChoix(pre) { $('#choix').onchange = e => location.hash = pre + e.target.value; }
+function fiche(b) {
+  const f = b.fiche; $('#fil').innerHTML = choix(b); brancherChoix('fiche-');
+  vue.innerHTML = `<section class="tete"><div><p class="legere">${b.groupe}</p><h1>${b.nom}</h1><p>${f.resume}</p></div><a class="bouton" href="#simulateur-${b.id}">Lancer la simulation</a></section>
+  <section class="planche"><figure><div class="ecran"><canvas id="ref"></canvas></div><figcaption><button id="leg" class="sec" aria-pressed="true">Masquer les légendes</button><span>En pointillés : trajet d'aiguille conseillé.</span></figcaption></figure>
+  <figure>${svgCorps(b, dessinSonde(b, sondeIdeale(b)), 'cf')}<figcaption><span>Position de la sonde. Le point vert correspond au bord gauche de l'écran.</span></figcaption></figure></section>
+  <section class="retenir"><h2>À retenir</h2><p>${f.retenir}</p></section>
+  <section class="fiche">
+    <div><h2>Technique pas à pas</h2><ol>${f.etapes.map(x => `<li>${x}</li>`).join('')}</ol></div>
+    <div><h2>Matériel et installation</h2><dl><dt>Position</dt><dd>${f.position}</dd><dt>Sonde</dt><dd>${f.sonde}</dd><dt>Profondeur</dt><dd>${f.profondeur}</dd><dt>Aiguille</dt><dd>${f.aig}</dd><dt>Volume</dt><dd>${f.volume}</dd></dl></div>
+    <div><h2>Indications</h2>${liste(f.indications)}<h2>Territoire</h2><p>${f.territoire}</p></div>
+    <div><h2>Complications</h2>${liste(f.complications)}<h2>Contre-indications et prudence</h2><p>${f.ci}</p><p class="legere">Communes à toute ALR : refus du patient, infection au point de ponction, allergie à l'anesthésique local. Traitement antithrombotique : appliquer les recommandations en vigueur.</p></div>
+    <div class="large"><h2>Pièges et astuces</h2>${liste(f.pieges)}</div>
+  </section><p class="centre"><a class="bouton" href="#simulateur-${b.id}">Lancer la simulation</a></p>`;
+  let leg = true; const d = () => vignette($('#ref'), b, leg); d(); document.fonts?.ready.then(() => $('#ref') && d());
+  $('#leg').onclick = e => { leg = !leg; e.target.textContent = leg ? 'Masquer les légendes' : 'Afficher les légendes'; e.target.setAttribute('aria-pressed', leg); d(); };
+  addEventListener('resize', d); arret = () => removeEventListener('resize', d);
+}
+
+// ---------- Simulateur ----------
+const TOUCHES = [
+  ['Sonde', [['fixe', 'Clic', 'Fixer / libérer'], ['rot-', 'A', 'Tourner à gauche', 1], ['rot+', 'E', 'Tourner à droite', 1], ['tilt-', 'Z', 'Basculer', 1], ['tilt+', 'S', 'Basculer (inverse)', 1], ['press', 'P', 'Comprimer']]],
+  ['Aiguille', [['aig', 'N', 'Insérer / retirer'], ['cote', 'X', 'Changer de côté'], ['plan', 'O', 'Dans / hors plan'], ['len+', '↑', 'Avancer', 1], ['len-', '↓', 'Reculer', 1], ['ang-', '←', 'Angle moins raide', 1], ['ang+', '→', 'Angle plus raide', 1]]],
+  ['Injection', [['asp', 'R', 'Aspirer'], ['inj', 'Espace', 'Injecter (maintenir)', 1]]],
+  ['Échographe', [['dop', 'C', 'Doppler couleur'], ['prof-', '−', 'Moins profond'], ['prof+', '+', 'Plus profond'], ['gain-', 'G', 'Gain moins', 1], ['gain+', 'H', 'Gain plus', 1], ['leg', 'L', 'Légendes']]],
+];
+const CLES = { a: 'rot-', e: 'rot+', z: 'tilt-', s: 'tilt+', p: 'press', n: 'aig', x: 'cote', o: 'plan', arrowup: 'len+', arrowdown: 'len-', arrowleft: 'ang-', arrowright: 'ang+', r: 'asp', ' ': 'inj', c: 'dop', '-': 'prof-', '+': 'prof+', '=': 'prof+', g: 'gain-', h: 'gain+', l: 'leg', enter: 'fin', f: 'fiche' };
+const CONTINU = new Set(TOUCHES.flatMap(g => g[1]).filter(t => t[3]).map(t => t[0]));
+const DANGER = { artere: ['Ponction artérielle', 20], veine: ['Ponction veineuse', 15], nerf: ['Contact ou ponction nerveuse', 20], racine: ['Contact ou ponction nerveuse', 20], plevre: ['Effraction pleurale : risque de pneumothorax', 35], perit: ['Effraction péritonéale', 25] };
+
+function simulateur(b) {
+  const f = b.fiche, sg = () => Math.random() < 0.5 ? -1 : 1, al = (a, c) => sg() * (a + Math.random() * (c - a));
+  let mode = stock.lire('mode', 'app'), etat, st, actif = new Set(), raf, der = 0, decal = null, dernierSouris = null, fini = false;
+  $('#fil').innerHTML = choix(b) + `<a href="#fiche-${b.id}">Voir la fiche</a>`; brancherChoix('simulateur-');
+  vue.innerHTML = `<section class="sim"><h1 class="sr">Simulation : ${b.nom}</h1>
+    <div class="colA"><div class="ecran" id="ec"><canvas id="echo" aria-label="Image d'échographie simulée"></canvas><div id="puces"></div></div><p id="coach" role="status" aria-live="polite"></p>
+      <div class="mesures"><div id="mq"><span>Qualité de coupe</span><b id="q"></b><i><u id="qb"></u></i></div><div><span>Volume injecté</span><b id="v"></b><i><u id="vb"></u></i></div><div><span>Dose / maximum</span><b id="do"></b><i><u id="db"></u></i></div></div></div>
+    <div class="colB"><div class="pad">${svgCorps(b, '', 'pad')}<p id="tenue"></p></div>
+      <div class="reglages"><div class="seg" role="group" aria-label="Mode"><button data-m="app">Apprentissage</button><button data-m="exa">Examen</button></div>
+      <label>Produit <select id="produit">${PRODUITS.map((p, i) => `<option value="${i}">${p.n}</option>`).join('')}</select></label><label>Poids (kg) <input id="poids" type="number" inputmode="numeric" min="30" max="200"></label></div>
+      <div class="actions"><button class="bouton" id="fin">Terminer et noter <kbd>Entrée</kbd></button><button class="sec" id="reset">Recommencer</button></div>
+      <h2>Journal du geste</h2><ol id="journal"></ol></div>
+    <div class="clavier">${TOUCHES.map(([t, l]) => `<div><h2>${t}</h2>${l.map(([a, k, n]) => `<button data-a="${a}" ${['press', 'dop', 'leg', 'fixe', 'aig'].includes(a) ? 'aria-pressed="false"' : ''}><kbd>${k}</kbd>${n}</button>`).join('')}</div>`).join('')}</div>
+  </section><dialog id="dlg"></dialog>`;
+  const cv = $('#echo'), pad = $('#pad'), dlg = $('#dlg'), poids = $('#poids'), produit = $('#produit');
+  poids.value = stock.lire('poids', 70); produit.value = stock.lire('produit', 1);
+  const kg = () => clamp(+poids.value || 70, 30, 200), prod = () => PRODUITS[+produit.value] || PRODUITS[1];
+  poids.onchange = () => { poids.value = kg(); stock.ecrire('poids', kg()); }; produit.onchange = () => stock.ecrire('produit', +produit.value);
+
+  function init() {
+    etat = { sonde: { x: al(13, 20), y: al(14, 24), rot: al(0.25, 0.5), tilt: al(0.1, 0.2) }, prof: b.prof, gain: 1, depots: [], doppler: false, pression: 0, teinte: false, aig: { dedans: false, cote: b.aiguille.cote, ang: 0.6, len: 0, horsPlan: false, pose: null } };
+    st = { fixe: false, vol: 0, iv: 0, inn: 0, im: 0, depuisAsp: 99, asp: false, incidents: [], qInj: null, dansId: null, leg: false, toxique: false, touches: 0, depasse: false, aide: false, msg: null }; fini = false; decal = null;
+    $('#journal').innerHTML = '<li>Patient installé, asepsie faite, monitorage et voie veineuse en place.</li>'; appliquerMode();
+  }
+  const noter = (t, c = '') => { const l = document.createElement('li'); l.textContent = t; l.className = c; $('#journal').prepend(l); };
+  const incident = (n, pts) => { const deja = st.incidents.some(i => i.n === n); if (!deja) st.incidents.push({ n, pts }); if (!deja || !/^Injection/.test(n)) noter(n, 'mal'); };
+  function appliquerMode() { document.querySelectorAll('[data-m]').forEach(x => x.setAttribute('aria-pressed', x.dataset.m === mode)); if (mode === 'exa') st.leg = false; $('[data-a=leg]').disabled = mode === 'exa'; $('#mq').hidden = mode === 'exa'; }
+  document.querySelectorAll('[data-m]').forEach(x => x.onclick = () => { mode = x.dataset.m; stock.ecrire('mode', mode); init(); });
+
+  function controlePointe(avant) {
+    const n = etat.aig, X = Echo.pointAiguille(b, n, n.len), l = n.len > 1 ? Echo.ou(b, X, etat) : null, id = l && l.id;
+    if (l && l.t === 'os') { n.len = avant.len; n.ang = avant.ang; if (st.dansId !== 'os') { noter('Contact osseux.'); st.dansId = 'os'; } return; }
+    if (id !== st.dansId) { st.dansId = id; if (l && DANGER[l.t]) incident(`${DANGER[l.t][0]} (${l.n})`, DANGER[l.t][1]); }
+  }
+  function action(a) {
+    const n = etat.aig; if (fini) return;
+    if (a === 'fixe') { st.fixe = !st.fixe; decal = st.fixe ? null : dernierSouris && [etat.sonde.x - dernierSouris[0], etat.sonde.y - dernierSouris[1]]; }
+    if (a === 'press') etat.pression = etat.pression ? 0 : 1;
+    if (a === 'dop') etat.doppler = !etat.doppler;
+    if (a === 'leg' && mode !== 'exa') { st.leg = !st.leg; st.aide = st.aide || st.leg; }
+    if (a === 'prof+') etat.prof = Math.min(100, etat.prof + 5); if (a === 'prof-') etat.prof = Math.max(25, etat.prof - 5);
+    if (a === 'aig') { if (n.dedans) { n.dedans = false; n.len = 0; st.dansId = null; noter('Aiguille retirée.'); } else { st.fixe = true; n.dedans = true; n.len = 3; n.pose = { ...etat.sonde }; n.ang = n.horsPlan ? 1 : 0.6; st.touches++; noter(`Ponction ${st.touches > 1 ? 'n° ' + st.touches + ' ' : ''}${n.horsPlan ? 'hors du plan' : 'dans le plan'}.`); } }
+    if (a === 'cote') { if (n.dedans) noter("Retirez d'abord l'aiguille (N)."); else { n.cote *= -1; noter(`Abord par le côté ${b.axes[0][n.cote < 0 ? 0 : 1]}.`); } }
+    if (a === 'plan') { if (n.dedans) noter("Retirez d'abord l'aiguille (N)."); else { n.horsPlan = !n.horsPlan; noter(n.horsPlan ? 'Technique hors du plan.' : 'Technique dans le plan.'); } }
+    if (a === 'asp') { if (!n.dedans) return noter("Pas d'aiguille en place."); const l = Echo.ou(b, Echo.pointAiguille(b, n, n.len), etat), sang = l && Echo.VAISSEAUX[l.t]; st.depuisAsp = 0; noter(sang ? 'Aspiration : reflux de SANG. Reculez, ne pas injecter.' : 'Aspiration négative.', sang ? 'mal' : 'bien'); }
+    if (a === 'fin') terminer(); if (a === 'fiche') location.hash = 'fiche-' + b.id;
+  }
+  function injecte(ml) {
+    const n = etat.aig; if (!n.dedans || n.len < 4) { if (!st.vide) { st.vide = true; noter("Avancez l'aiguille avant d'injecter."); } return; }
+    if (st.qInj === null) st.qInj = Echo.qualite(b, n.pose);
+    if (st.depuisAsp > 5.2 && !st.oubli) { st.oubli = true; incident("Injection sans test d'aspiration (tous les 5 mL)", 10); }
+    const X = Echo.pointAiguille(b, n, n.len), r = Echo.injecter(b, etat.depots, X, ml, etat), t = r.lieu && r.lieu.t; st.vol += ml; st.depuisAsp += ml;
+    if (Echo.VAISSEAUX[t]) { st.iv += ml; incident('Injection INTRAVASCULAIRE', 30); if (st.iv > 2 && !st.toxique) { st.toxique = true; actif.clear(); lipides(); } }
+    else if (Echo.NERFS[t]) { st.inn += ml; incident('Injection INTRANEURALE : résistance, paresthésie', 30); }
+    else if (t === 'muscle' && !r.plan) { st.im += ml; if (st.im > 1 && !st.dimus) { st.dimus = true; noter(`Diffusion intramusculaire (${r.lieu.n}) : repositionnez la pointe.`, 'mal'); } }
+    if (st.vol * prod().c > prod().max * kg() && !st.depasse) { st.depasse = true; incident('Dose maximale dépassée', 25); }
+  }
+  function ouvrir(h) { dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); }
+  function lipides() {
+    const k = kg(); ouvrir(`<h2>Toxicité systémique aux anesthésiques locaux</h2><p>Goût métallique, acouphènes, agitation, puis convulsions : la pointe était dans un vaisseau.</p><ol><li><b>Arrêtez l'injection</b>, appelez à l'aide, chariot d'urgence.</li><li>Oxygène 100 %, contrôle des voies aériennes (hypoxie et acidose aggravent la toxicité).</li><li>Convulsions : benzodiazépine. Évitez le propofol à forte dose si instabilité.</li><li><b>Émulsion lipidique à 20 %</b> : bolus 1,5 mL/kg, soit <b>${fr(1.5 * k)} mL</b> pour ${fr(k)} kg, puis 0,25 mL/kg/min, soit ${fr(0.25 * k, 1)} mL/min. Bolus répétable, dose cumulée maximale 12 mL/kg (${fr(12 * k)} mL).</li><li>Arrêt cardiaque : réanimation prolongée, adrénaline à petites doses (≤ 1 µg/kg), penser à l'assistance circulatoire.</li></ol><p class="legere">Schéma usuel ; appliquez la procédure de votre service.</p><button class="bouton" id="ok">J'ai compris</button>`);
+    $('#ok').onclick = () => dlg.close();
+  }
+  function terminer() {
+    if (fini) return; if (!st.vol) return noter("Rien n'a été injecté : le bloc n'est pas noté.");
+    fini = true; actif.clear(); const cou = Echo.couverture(b, etat.depots, { ...etat, pouls: 0, pression: 0 }), moy = cou.reduce((s, c) => s + Math.min(1, c.c / 0.8), 0) / cou.length;
+    const pC = Math.round(45 * moy), pI = Math.round(20 * (st.qInj || 0) / 100), perte = st.incidents.reduce((s, i) => s + i.pts, 0), pS = Math.max(0, 35 - perte), note = pC + pI + pS;
+    const grave = st.iv > 0 || st.inn > 0 || st.incidents.some(i => /pleurale|péritonéale/.test(i.n)), reussi = moy > 0.75 && !grave;
+    const best = stock.lire('scores', {}); if (best[b.id] === undefined || note > best[b.id]) { best[b.id] = note; stock.ecrire('scores', best); }
+    ouvrir(`<h2>${reussi ? 'Bloc réussi' : grave ? 'Geste dangereux' : 'Bloc incomplet'}</h2><p class="note"><b>${note}</b>/100</p>
+      <div class="bilan">${[['Diffusion autour de la cible', pC, 45], ['Sécurité', pS, 35], ['Qualité de la coupe', pI, 20]].map(([n, p, m]) => `<div><span>${n}</span><b>${p}/${m}</b><i><u style="width:${p / m * 100}%"></u></i></div>`).join('')}</div>
+      <h3>Cibles</h3>${liste(cou.map(c => `${c.n} : ${Math.round(c.c * 100)} % ${c.c >= 0.6 ? '(imprégnée)' : '(insuffisant)'}`))}
+      <h3>Incidents</h3>${st.incidents.length ? liste(st.incidents.map(i => `${i.n} (−${i.pts})`)) : '<p>Aucun incident.</p>'}
+      <p>${fr(st.vol, 1)} mL de ${prod().n.replace(/^./, c => c.toLowerCase())}, soit ${fr(st.vol * prod().c)} mg pour un maximum indicatif de ${fr(prod().max * kg())} mg.</p>
+      <p><b>À retenir.</b> ${f.retenir}</p><div class="actions"><button class="bouton" id="re">Recommencer</button><a class="lien" href="#fiche-${b.id}">Relire la fiche</a><a class="lien" href="#accueil">Autres blocs</a></div>`);
+    $('#re').onclick = () => { fini = false; dlg.close(); document.activeElement?.blur?.(); init(); }; dlg.onclose = () => { if (fini) { noter('Séance terminée. « Recommencer » pour un nouvel essai.'); } };
+  }
+  $('#fin').onclick = () => action('fin'); $('#reset').onclick = init;
+
+  // --- conseils en mode apprentissage ---
+  function conseil() {
+    const p = etat.sonde, o = sondeIdeale(b), n = etat.aig, q = Echo.qualite(b, p), [ax, ay] = b.axes;
+    if (st.toxique) return 'Situation critique simulée. Terminez la séance pour voir le bilan, ou recommencez.';
+    if (mode === 'exa') return n.dedans ? 'Mode examen : gérez seul la ponction, puis Entrée pour être noté.' : 'Mode examen : trouvez la coupe et réalisez le bloc sans aide.';
+    if (!n.dedans) {
+      if (q >= 75) return st.fixe ? `Belle coupe. Insérez l'aiguille avec N, côté ${ax[n.cote < 0 ? 0 : 1]}${n.cote !== b.aiguille.cote ? ' (ici, le côté conseillé est l\'autre : X)' : ''}.` : 'Bonne coupe ! Cliquez pour fixer la sonde. (L affiche les légendes, C le Doppler.)';
+      const dx = p.x - o.x, dy = p.y - o.y, m = [];
+      if (Math.abs(dy) > (b.tol || [4, 9])[1]) m.push(`glissez côté ${ay[dy > 0 ? 0 : 1]}`); if (Math.abs(dx) > (b.tol || [4, 9])[0]) m.push(`glissez côté ${ax[dx > 0 ? 0 : 1]}`);
+      if (!m.length && Math.abs(p.rot) > 0.17) m.push(`tournez la sonde (${p.rot > 0 ? 'A' : 'E'})`); if (!m.length && Math.abs(p.tilt - o.tilt) > 0.08) m.push(`basculez la sonde (${p.tilt > o.tilt ? 'Z' : 'S'}) : les nerfs brillent quand le faisceau leur est perpendiculaire`);
+      return `Cherchez la coupe${st.fixe ? ' (sonde fixée : cliquez pour la libérer)' : ''} : ${m.join(' et ') || 'affinez la position'}.`;
+    }
+    const [, v] = Echo.versSonde(p, Echo.pointAiguille(b, n, n.len)); if (Math.abs(v) > 1.5 && !n.horsPlan) return "La pointe n'est plus dans le plan de coupe : n'avancez pas, réalignez la sonde.";
+    const lieu = Echo.ou(b, Echo.pointAiguille(b, n, n.len), etat);
+    if (lieu && DANGER[lieu.t]) return `Pointe dans : ${lieu.n}. Reculez (↓) sans injecter.`;
+    const c = Echo.couverture(b, etat.depots, etat), manque = c.filter(k => k.c < 0.6);
+    if (st.vol && !manque.length) return 'Toutes les cibles sont imprégnées. Retirez l\'aiguille et terminez (Entrée).';
+    const X = Echo.pointAiguille(b, n, n.len);
+    const rest = b.aiguille.pointes.filter(([x, z]) => !etat.depots.some(d => d.v > 3 && Math.hypot(d.x - x, d.z - z) < 5));
+    const [tx, tz] = (rest.length ? rest : b.aiguille.pointes).map(([x, z]) => [x, z + onde(x, 0)]).sort((a, c) => Math.hypot(a[0] - X[0], a[1] - X[2]) - Math.hypot(c[0] - X[0], c[1] - X[2]))[0], d = Math.hypot(tx - X[0], tz - X[2]);
+    const plan = b.formes.find(s => s.plan && Math.abs(X[2] - s.surf(X[0], X[1])) < 1.5);
+    if (d < 2.6 || plan) return st.depuisAsp > 4.5 ? 'Pointe en place. Aspirez (R) avant d\'injecter, puis tous les 5 mL.' : `Injectez en maintenant Espace et regardez la diffusion${manque.length && st.vol > 3 ? `. À couvrir : ${manque.map(k => k.n).join(', ')}` : ''}.`;
+    const ideal = Math.atan2(tz, Echo.largeur(b) / 2 + 2 - n.cote * tx);
+    if (!n.horsPlan && Math.abs(ideal - n.ang) > 0.06) return `Cible à ${fr(d)} mm. Rendez l'angle ${ideal > n.ang ? 'plus raide (→)' : 'moins raide (←)'} avant d'avancer.`;
+    return `Avancez doucement (↑), pointe toujours visible. Cible à ${fr(d)} mm.`;
+  }
+
+  // --- boucle ---
+  function boucle(t) {
+    raf = requestAnimationFrame(boucle); const dt = Math.min(0.1, (t - der) / 1000); if (dt < 0.024) return; der = t; const s = t / 1000, p = etat.sonde, n = etat.aig, lent = actif.has('lent') ? 0.35 : 1;
+    if (!fini) {
+      const k = (a, c) => (actif.has(a) ? -1 : 0) + (actif.has(c) ? 1 : 0); p.rot = clamp(p.rot + k('rot-', 'rot+') * dt * 0.7 * lent, -1.6, 1.6); p.tilt = clamp(p.tilt + k('tilt-', 'tilt+') * dt * 0.35 * lent, -0.6, 0.6); etat.gain = clamp(etat.gain + k('gain-', 'gain+') * dt * 0.8, 0.4, 2.5);
+      const dl = k('len-', 'len+'), da = k('ang-', 'ang+');
+      if (n.dedans && (dl || da)) { const av = { len: n.len, ang: n.ang }; n.len = clamp(n.len + dl * dt * 13 * lent, 0, 110); n.ang = clamp(n.ang + da * dt * 0.45 * lent, 0.05, 1.45); controlePointe(av); }
+      if (actif.has('inj')) injecte(dt * 2.5); else st.vide = false;
+    }
+    etat.pouls = pouls(s); etat.resp = Math.sin(s * 1.6); etat.teinte = st.leg;
+    const im = Echo.rendre(b, etat), r = caler(cv, b, etat.prof, Math.max(300, innerHeight * 0.62)), A = afficher(cv, im, b, etat.prof), g = A.g;
+    if (st.leg) { if (Echo.qualite(b, p) > 60 && !n.dedans) trajet(A, b, r); annoter(A, im, r); } cotes(A, b, p, r);
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.font = `500 ${10.5 * r}px Montserrat, system-ui, sans-serif`; g.textBaseline = 'middle'; const xr = Math.min(A.W - 26 * r, A.x0 + A.w - 24 * r);
+    for (let z = 10; z < etat.prof; z += 10) { const y = A.px(0, z)[1]; g.fillRect(xr + 18 * r, y, 6 * r, 1.4 * r); g.fillText(z / 10, xr + 6 * r, y); } g.fillText('cm', xr + 2 * r, A.px(0, 5)[1]);
+    if (!n.dedans && !n.horsPlan) { const [x, y] = A.px(n.cote * Echo.largeur(b) / 2, 0), c = n.cote; g.fillStyle = '#FFC83D'; g.beginPath(); const yy = y + 34 * r, xx = clamp(x, 0, A.W) - c * 5 * r; g.moveTo(xx, yy); g.lineTo(xx - c * 13 * r, yy + 9 * r); g.lineTo(xx, yy + 18 * r); g.fill(); }
+    let aigSvg = ''; if (n.dedans) { const e = Echo.pointAiguille(b, n, -26), q = Echo.pointAiguille(b, n, 0), a = versCorps(b, e[0], e[1]), c = versCorps(b, q[0], q[1]); aigSvg = `<line class="aig" x1="${a[0]}" y1="${a[1]}" x2="${c[0]}" y2="${c[1]}"/>`; }
+    $('.dyn', pad).innerHTML = dessinSonde(b, p) + aigSvg;
+    const q = Echo.qualite(b, p), dose = st.vol * prod().c, max = prod().max * kg(), W = (e, x, c) => { e.style.width = clamp(x, 0, 100) + '%'; e.className = c || ''; };
+    $('#q').textContent = q + ' %'; W($('#qb'), q); $('#v').textContent = fr(st.vol, 1) + ' mL'; W($('#vb'), st.vol / b.ml * 100); $('#do').textContent = `${fr(dose)} / ${fr(max)} mg`; W($('#db'), dose / max * 100, dose > max ? 'mal' : dose > 0.8 * max ? 'or' : '');
+    const c = conseil(); if (c !== st.msg) { st.msg = c; $('#coach').textContent = c; }
+    const tn = st.fixe ? 'Sonde fixée. Cliquez pour la libérer.' : 'La souris déplace la sonde ici. Cliquez pour la fixer, molette pour tourner.'; if ($('#tenue').textContent !== tn) $('#tenue').textContent = tn;
+    const pu = [`Rotation ${Math.round(p.rot * DEG)}°`, `Bascule ${Math.round(p.tilt * DEG)}°`, n.dedans && `Aiguille ${Math.round(n.len)} mm, ${Math.round(n.ang * DEG)}°`, n.horsPlan && 'Hors plan', etat.doppler && 'Doppler', etat.pression && 'Compression'].filter(Boolean).join('  ·  '); if ($('#puces').textContent !== pu) $('#puces').textContent = pu;
+    for (const [a, v] of [['press', !!etat.pression], ['dop', etat.doppler], ['leg', st.leg], ['fixe', st.fixe], ['aig', n.dedans]]) $(`[data-a=${a}]`).setAttribute('aria-pressed', v);
+  }
+  // --- entrées ---
+  pad.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+  const pos = e => { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(pad.getScreenCTM().inverse()); return depuisCorps(b, q.x, q.y); };
+  const bouger = e => { dernierSouris = pos(e); if (st.fixe || fini) return; const d = decal || [0, 0]; etat.sonde.x = clamp(dernierSouris[0] + d[0], -60, 60); etat.sonde.y = clamp(dernierSouris[1] + d[1], -60, 60); };
+  let bas = null;
+  pad.onpointermove = e => { if (e.pointerType === 'mouse' || bas) bouger(e); };
+  pad.onpointerenter = () => { if (!st.fixe && !etat.aig.dedans) decal = null; };
+  pad.onpointerdown = e => { document.activeElement?.blur?.(); bas = [e.clientX, e.clientY]; if (e.pointerType !== 'mouse') { pad.setPointerCapture(e.pointerId); const m = pos(e); decal = [etat.sonde.x - m[0], etat.sonde.y - m[1]]; dernierSouris = m; } };
+  pad.onpointerup = e => { if (bas && Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) < 6) { bouger(e); action('fixe'); } bas = null; };
+  pad.onpointercancel = () => { bas = null; };
+  pad.addEventListener('wheel', e => { e.preventDefault(); if (!fini) etat.sonde.rot = clamp(etat.sonde.rot + Math.sign(e.deltaY) * 0.05, -1.6, 1.6); }, { passive: false });
+  const kd = e => {
+    if (dlg.open || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.toLowerCase(); if (k === 'shift') return actif.add('lent');
+    const a = CLES[k]; if (!a || (/^(A|BUTTON)$/.test(e.target.tagName) && (k === 'enter' || k === ' '))) return; e.preventDefault(); if (CONTINU.has(a)) actif.add(a); else if (!e.repeat) action(a);
+  };
+  const ku = e => { const k = e.key.toLowerCase(); actif.delete(k === 'shift' ? 'lent' : CLES[k]); }, flou = () => actif.clear();
+  document.querySelectorAll('[data-a]').forEach(x => {
+    const a = x.dataset.a; if (CONTINU.has(a)) { x.onpointerdown = e => { e.preventDefault(); x.setPointerCapture(e.pointerId); actif.add(a); }; x.onpointerup = x.onpointercancel = () => actif.delete(a); x.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); actif.add(a); } }; x.onkeyup = x.onblur = () => actif.delete(a); x.oncontextmenu = e => e.preventDefault(); }
+    else x.onclick = e => { action(a); if (e.detail) x.blur(); };
+  });
+  // un bouton cliqué ou une liste modifiée ne doit pas garder le clavier (Espace injecte)
+  $('.sim').addEventListener('click', e => { if (e.detail) e.target.closest('button')?.blur(); });
+  $('.sim').addEventListener('change', e => e.target.blur());
+  addEventListener('keydown', kd); addEventListener('keyup', ku); addEventListener('blur', flou);
+  init(); raf = requestAnimationFrame(boucle);
+  arret = () => { cancelAnimationFrame(raf); removeEventListener('keydown', kd); removeEventListener('keyup', ku); removeEventListener('blur', flou); };
+  window.__sim = { get etat() { return etat; }, get st() { return st; } };   // pour les essais automatiques
+}
+
+// ---------- Navigation ----------
+function route() {
+  arret(); arret = () => {}; const m = location.hash.slice(1).match(/^(fiche|simulateur)-(.+)$/), b = m && BLOCS.find(b => b.id === m[2]);
+  if (!b) accueil(); else (m[1] === 'fiche' ? fiche : simulateur)(b); scrollTo(0, 0);
+}
+addEventListener('hashchange', route); route();
+}
+</script>
+</body>
+</html>
